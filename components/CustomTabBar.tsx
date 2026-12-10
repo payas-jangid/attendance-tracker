@@ -131,9 +131,9 @@ export default function CustomTabBar({
                 bottom: BAR_HORIZONTAL_PADDING,
                 width: slotWidth,
                 borderRadius: 22,
-                backgroundColor: "rgba(99, 102, 241, 0.20)",
+                backgroundColor: "rgba(255, 255, 255, 0.10)",
                 borderWidth: 1,
-                borderColor: "rgba(129, 140, 248, 0.40)",
+                borderColor: "rgba(255, 255, 255, 0.16)",
               },
               indicatorStyle,
             ]}
@@ -187,7 +187,7 @@ export default function CustomTabBar({
               <Ionicons
                 name={iconName}
                 size={20}
-                color={isFocused ? "#A5B4FC" : DarkPalette.textMuted}
+                color={isFocused ? DarkPalette.textPrimary : DarkPalette.textMuted}
               />
               <Text
                 numberOfLines={1}

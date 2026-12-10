@@ -61,7 +61,6 @@ export default function TestScoresScreen() {
           );
 
     return {
-      scoredCount: scoredTotals.length,
       avg,
       bestName,
       bestScore: bestScore >= 0 ? bestScore : null,
@@ -69,12 +68,12 @@ export default function TestScoresScreen() {
   }, [subjects]);
 
   const renderHeader = () => (
-    <View style={{ paddingHorizontal: 20, paddingBottom: 14, gap: 16 }}>
+    <View style={{ paddingHorizontal: 18, paddingBottom: 12, gap: 12 }}>
       <View>
         <Text
           style={{
             fontFamily: "display-bold",
-            fontSize: 30,
+            fontSize: 28,
             color: DarkPalette.textPrimary,
             letterSpacing: -0.5,
           }}
@@ -84,9 +83,9 @@ export default function TestScoresScreen() {
         <Text
           style={{
             fontFamily: "sans-medium",
-            fontSize: 13.5,
+            fontSize: 13,
             color: DarkPalette.textSecondary,
-            marginTop: 2,
+            marginTop: 1,
           }}
         >
           Track quizzes, mid-sem, and end-sem marks
@@ -97,10 +96,10 @@ export default function TestScoresScreen() {
         <View
           style={{
             backgroundColor: DarkPalette.surface,
-            borderRadius: 22,
+            borderRadius: 16,
             borderWidth: 1,
-            borderColor: DarkPalette.borderStrong,
-            padding: 16,
+            borderColor: DarkPalette.border,
+            padding: 12,
             flexDirection: "row",
             gap: 10,
           }}
@@ -109,8 +108,8 @@ export default function TestScoresScreen() {
             style={{
               flex: 1,
               backgroundColor: DarkPalette.surfaceElevated,
-              borderRadius: 14,
-              padding: 12,
+              borderRadius: 12,
+              padding: 11,
               borderWidth: 1,
               borderColor: DarkPalette.border,
             }}
@@ -119,7 +118,7 @@ export default function TestScoresScreen() {
               style={{
                 fontFamily: "sans-medium",
                 fontSize: 11,
-                color: DarkPalette.textSecondary,
+                color: DarkPalette.textMuted,
               }}
             >
               Avg Total
@@ -127,9 +126,9 @@ export default function TestScoresScreen() {
             <Text
               style={{
                 fontFamily: "mono-bold",
-                fontSize: 18,
-                color: "#A5B4FC",
-                marginTop: 3,
+                fontSize: 17,
+                color: DarkPalette.textPrimary,
+                marginTop: 2,
               }}
             >
               {summary.avg === null ? "—" : summary.avg}
@@ -138,10 +137,10 @@ export default function TestScoresScreen() {
 
           <View
             style={{
-              flex: 1.35,
+              flex: 1.4,
               backgroundColor: DarkPalette.surfaceElevated,
-              borderRadius: 14,
-              padding: 12,
+              borderRadius: 12,
+              padding: 11,
               borderWidth: 1,
               borderColor: DarkPalette.border,
             }}
@@ -150,7 +149,7 @@ export default function TestScoresScreen() {
               style={{
                 fontFamily: "sans-medium",
                 fontSize: 11,
-                color: DarkPalette.textSecondary,
+                color: DarkPalette.textMuted,
               }}
             >
               Highest Subject
@@ -159,9 +158,9 @@ export default function TestScoresScreen() {
               numberOfLines={1}
               style={{
                 fontFamily: "mono-bold",
-                fontSize: 15,
+                fontSize: 14.5,
                 color: DarkPalette.presentBright,
-                marginTop: 4,
+                marginTop: 3,
               }}
             >
               {summary.bestScore === null
@@ -186,19 +185,14 @@ export default function TestScoresScreen() {
     const endVal = parseScoreValue(item.scores.end_sem);
 
     return (
-      <View style={{ paddingHorizontal: 20 }}>
+      <View style={{ paddingHorizontal: 18 }}>
         <View
           style={{
             backgroundColor: DarkPalette.surface,
-            borderRadius: 22,
+            borderRadius: 18,
             borderWidth: 1,
             borderColor: DarkPalette.border,
-            padding: 16,
-            shadowColor: "#000000",
-            shadowOffset: { width: 0, height: 6 },
-            shadowOpacity: 0.25,
-            shadowRadius: 12,
-            elevation: 4,
+            padding: 14,
           }}
         >
           {/* Card Header */}
@@ -207,57 +201,40 @@ export default function TestScoresScreen() {
               flexDirection: "row",
               alignItems: "center",
               justifyContent: "space-between",
-              paddingBottom: 14,
+              paddingBottom: 11,
               borderBottomWidth: 1,
               borderBottomColor: DarkPalette.border,
-              marginBottom: 14,
+              marginBottom: 12,
               gap: 10,
             }}
           >
-            <View
+            <Text
+              numberOfLines={1}
               style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 10,
+                fontFamily: "display-semibold",
+                fontSize: 16.5,
+                color: DarkPalette.textPrimary,
                 flex: 1,
               }}
             >
-              <View
-                style={{
-                  width: 9,
-                  height: 24,
-                  borderRadius: 4,
-                  backgroundColor: item.color,
-                }}
-              />
-              <Text
-                numberOfLines={1}
-                style={{
-                  fontFamily: "display-semibold",
-                  fontSize: 18,
-                  color: DarkPalette.textPrimary,
-                  flex: 1,
-                }}
-              >
-                {item.name}
-              </Text>
-            </View>
+              {item.name}
+            </Text>
 
             <View
               style={{
-                paddingHorizontal: 12,
-                paddingVertical: 6,
+                paddingHorizontal: 10,
+                paddingVertical: 5,
                 borderRadius: 999,
-                backgroundColor: DarkPalette.accentSoft,
+                backgroundColor: DarkPalette.surfaceElevated,
                 borderWidth: 1,
-                borderColor: DarkPalette.accentBorder,
+                borderColor: DarkPalette.borderStrong,
               }}
             >
               <Text
                 style={{
                   fontFamily: "mono-bold",
-                  fontSize: 13,
-                  color: "#A5B4FC",
+                  fontSize: 12,
+                  color: DarkPalette.textPrimary,
                 }}
               >
                 Total {total}
@@ -271,7 +248,7 @@ export default function TestScoresScreen() {
               flexDirection: "row",
               flexWrap: "wrap",
               justifyContent: "space-between",
-              rowGap: 12,
+              rowGap: 10,
             }}
           >
             {EXAM_FIELDS.map((field) => {
@@ -283,9 +260,9 @@ export default function TestScoresScreen() {
                   <Text
                     style={{
                       fontFamily: "sans-semibold",
-                      fontSize: 11.5,
+                      fontSize: 11,
                       color: DarkPalette.textSecondary,
-                      marginBottom: 6,
+                      marginBottom: 5,
                     }}
                   >
                     {field.label}
@@ -306,15 +283,15 @@ export default function TestScoresScreen() {
                     keyboardType="decimal-pad"
                     style={{
                       backgroundColor: DarkPalette.surfaceElevated,
-                      borderRadius: 14,
+                      borderRadius: 12,
                       borderWidth: 1,
                       borderColor: isFocused
-                        ? DarkPalette.accent
+                        ? DarkPalette.accentSolid
                         : DarkPalette.border,
-                      paddingHorizontal: 14,
-                      paddingVertical: 11,
+                      paddingHorizontal: 12,
+                      paddingVertical: 9,
                       fontFamily: "mono-bold",
-                      fontSize: 16,
+                      fontSize: 15,
                       color: DarkPalette.textPrimary,
                     }}
                   />
@@ -328,8 +305,8 @@ export default function TestScoresScreen() {
             style={{
               flexDirection: "row",
               justifyContent: "space-between",
-              marginTop: 14,
-              paddingTop: 12,
+              marginTop: 12,
+              paddingTop: 10,
               borderTopWidth: 1,
               borderTopColor: DarkPalette.border,
             }}
@@ -337,7 +314,7 @@ export default function TestScoresScreen() {
             <Text
               style={{
                 fontFamily: "mono-medium",
-                fontSize: 11.5,
+                fontSize: 11,
                 color: DarkPalette.textMuted,
               }}
             >
@@ -346,7 +323,7 @@ export default function TestScoresScreen() {
             <Text
               style={{
                 fontFamily: "mono-medium",
-                fontSize: 11.5,
+                fontSize: 11,
                 color: DarkPalette.textMuted,
               }}
             >
@@ -355,7 +332,7 @@ export default function TestScoresScreen() {
             <Text
               style={{
                 fontFamily: "mono-medium",
-                fontSize: 11.5,
+                fontSize: 11,
                 color: DarkPalette.textMuted,
               }}
             >
@@ -373,7 +350,7 @@ export default function TestScoresScreen() {
       style={{
         flex: 1,
         backgroundColor: DarkPalette.bg,
-        paddingTop: Math.max(insets.top, 14) + 8,
+        paddingTop: Math.max(insets.top, 14) + 6,
       }}
     >
       <FlatList
@@ -384,7 +361,7 @@ export default function TestScoresScreen() {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
-        ItemSeparatorComponent={() => <View style={{ height: 14 }} />}
+        ItemSeparatorComponent={() => <View style={{ height: 11 }} />}
         contentContainerStyle={{
           paddingBottom: Math.max(insets.bottom, 16) + 112,
           flexGrow: 1,
@@ -392,35 +369,39 @@ export default function TestScoresScreen() {
         ListEmptyComponent={
           <View
             style={{
-              marginHorizontal: 20,
+              marginHorizontal: 18,
               marginTop: 8,
               backgroundColor: DarkPalette.surface,
-              borderRadius: 24,
+              borderRadius: 20,
               borderWidth: 1,
               borderColor: DarkPalette.borderStrong,
-              padding: 28,
+              padding: 24,
               alignItems: "center",
             }}
           >
             <View
               style={{
-                width: 56,
-                height: 56,
-                borderRadius: 18,
-                backgroundColor: DarkPalette.accentSoft,
+                width: 52,
+                height: 52,
+                borderRadius: 16,
+                backgroundColor: DarkPalette.surfaceElevated,
                 borderWidth: 1,
-                borderColor: DarkPalette.accentBorder,
+                borderColor: DarkPalette.borderStrong,
                 alignItems: "center",
                 justifyContent: "center",
                 marginBottom: 14,
               }}
             >
-              <Ionicons name="trophy-outline" size={26} color="#A5B4FC" />
+              <Ionicons
+                name="trophy-outline"
+                size={24}
+                color={DarkPalette.textPrimary}
+              />
             </View>
             <Text
               style={{
                 fontFamily: "display-bold",
-                fontSize: 20,
+                fontSize: 19,
                 color: DarkPalette.textPrimary,
                 textAlign: "center",
               }}
@@ -430,12 +411,12 @@ export default function TestScoresScreen() {
             <Text
               style={{
                 fontFamily: "sans-regular",
-                fontSize: 14,
-                lineHeight: 20,
+                fontSize: 13.5,
+                lineHeight: 19,
                 color: DarkPalette.textSecondary,
                 textAlign: "center",
-                marginTop: 8,
-                marginBottom: 20,
+                marginTop: 6,
+                marginBottom: 18,
               }}
             >
               Add your subjects in the Attendance tab first, then record your Quiz, Mid Sem, and End Sem marks here.
@@ -443,17 +424,17 @@ export default function TestScoresScreen() {
             <Pressable
               onPress={() => router.push("/")}
               style={{
-                paddingHorizontal: 20,
-                paddingVertical: 13,
-                borderRadius: 15,
+                paddingHorizontal: 18,
+                paddingVertical: 12,
+                borderRadius: 13,
                 backgroundColor: DarkPalette.accentSolid,
               }}
             >
               <Text
                 style={{
                   fontFamily: "sans-bold",
-                  fontSize: 14,
-                  color: "#FFFFFF",
+                  fontSize: 13.5,
+                  color: DarkPalette.accentSolidText,
                 }}
               >
                 Go to Attendance

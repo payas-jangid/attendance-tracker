@@ -1,12 +1,13 @@
 import React, { useMemo } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { DayAttendanceRecord } from "@/constants/subjectData";
+import { DayAttendanceRecord, WeekdayIndex } from "@/constants/subjectData";
 import { DarkPalette } from "@/constants/theme";
 import {
   getDayBoxStatus,
   getMonthCalendarCells,
   MONTH_NAMES,
+  parseDateKey,
   toDateKey,
   WEEKDAY_SHORT,
 } from "@/utils/attendance";
@@ -17,6 +18,8 @@ interface AttendanceCalendarProps {
   monthIndex: number;
   selectedDateKey: string;
   logsByDate: Record<string, DayAttendanceRecord>;
+  eventDates?: Set<string>;
+  scheduledWeekdays?: Set<WeekdayIndex>;
   onSelectDate: (dateKey: string) => void;
   onPrevMonth: () => void;
   onNextMonth: () => void;
@@ -28,6 +31,8 @@ export default function AttendanceCalendar({
   monthIndex,
   selectedDateKey,
   logsByDate,
+  eventDates,
+  scheduledWeekdays,
   onSelectDate,
   onPrevMonth,
   onNextMonth,
@@ -67,15 +72,10 @@ export default function AttendanceCalendar({
     <View
       style={{
         backgroundColor: DarkPalette.surface,
-        borderRadius: 24,
+        borderRadius: 20,
         borderWidth: 1,
         borderColor: DarkPalette.borderStrong,
-        padding: 16,
-        shadowColor: "#000000",
-        shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: 0.32,
-        shadowRadius: 16,
-        elevation: 6,
+        padding: 14,
       }}
     >
       {/* Month Header */}
@@ -84,19 +84,19 @@ export default function AttendanceCalendar({
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "space-between",
-          marginBottom: 16,
+          marginBottom: 14,
         }}
       >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
           <Pressable
             onPress={() => {
               triggerSelectionHaptic();
               onPrevMonth();
             }}
             style={{
-              width: 36,
-              height: 36,
-              borderRadius: 12,
+              width: 34,
+              height: 34,
+              borderRadius: 11,
               backgroundColor: DarkPalette.surfaceElevated,
               borderWidth: 1,
               borderColor: DarkPalette.border,
@@ -104,15 +104,19 @@ export default function AttendanceCalendar({
               justifyContent: "center",
             }}
           >
-            <Ionicons name="chevron-back" size={18} color={DarkPalette.textPrimary} />
+            <Ionicons
+              name="chevron-back"
+              size={17}
+              color={DarkPalette.textPrimary}
+            />
           </Pressable>
 
           <Text
             style={{
               fontFamily: "display-bold",
-              fontSize: 18,
+              fontSize: 17,
               color: DarkPalette.textPrimary,
-              minWidth: 145,
+              minWidth: 140,
               textAlign: "center",
             }}
           >
@@ -125,9 +129,9 @@ export default function AttendanceCalendar({
               onNextMonth();
             }}
             style={{
-              width: 36,
-              height: 36,
-              borderRadius: 12,
+              width: 34,
+              height: 34,
+              borderRadius: 11,
               backgroundColor: DarkPalette.surfaceElevated,
               borderWidth: 1,
               borderColor: DarkPalette.border,
@@ -135,7 +139,11 @@ export default function AttendanceCalendar({
               justifyContent: "center",
             }}
           >
-            <Ionicons name="chevron-forward" size={18} color={DarkPalette.textPrimary} />
+            <Ionicons
+              name="chevron-forward"
+              size={17}
+              color={DarkPalette.textPrimary}
+            />
           </Pressable>
         </View>
 
@@ -148,16 +156,16 @@ export default function AttendanceCalendar({
             paddingHorizontal: 11,
             paddingVertical: 7,
             borderRadius: 10,
-            backgroundColor: DarkPalette.accentSoft,
+            backgroundColor: DarkPalette.surfaceElevated,
             borderWidth: 1,
-            borderColor: DarkPalette.accentBorder,
+            borderColor: DarkPalette.borderStrong,
           }}
         >
           <Text
             style={{
               fontFamily: "sans-bold",
               fontSize: 12,
-              color: "#A5B4FC",
+              color: DarkPalette.textPrimary,
             }}
           >
             Today
@@ -166,13 +174,13 @@ export default function AttendanceCalendar({
       </View>
 
       {/* Weekday Labels */}
-      <View style={{ flexDirection: "row", gap: 6, marginBottom: 8 }}>
+      <View style={{ flexDirection: "row", gap: 6, marginBottom: 7 }}>
         {WEEKDAY_SHORT.map((day) => (
           <View key={day} style={{ flex: 1, alignItems: "center" }}>
             <Text
               style={{
                 fontFamily: "sans-semibold",
-                fontSize: 11.5,
+                fontSize: 11,
                 color: DarkPalette.textMuted,
               }}
             >
@@ -201,17 +209,20 @@ export default function AttendanceCalendar({
               const isSelected = cell.dateKey === selectedDateKey;
               const isToday = cell.dateKey === todayKey;
               const totalSessions = (record?.present ?? 0) + (record?.absent ?? 0);
+              const hasEvent = eventDates?.has(cell.dateKey) ?? false;
+              const weekday = parseDateKey(cell.dateKey).getDay() as WeekdayIndex;
+              const isScheduledDay = scheduledWeekdays?.has(weekday) ?? false;
 
-              let bgColor: string = "#161B28";
-              let borderColor: string = "#232B3E";
+              let bgColor: string = "#151923";
+              let borderColor: string = "#232938";
               let textColor: string = DarkPalette.textSecondary;
 
               if (status === "present") {
-                bgColor = "rgba(16, 185, 129, 0.26)";
+                bgColor = DarkPalette.presentBoxBg;
                 borderColor = DarkPalette.present;
-                textColor = "#6EE7B7";
+                textColor = "#86EFAC";
               } else if (status === "absent") {
-                bgColor = "rgba(239, 68, 68, 0.26)";
+                bgColor = DarkPalette.absentBoxBg;
                 borderColor = DarkPalette.absent;
                 textColor = "#FCA5A5";
               } else if (status === "mixed") {
@@ -219,12 +230,12 @@ export default function AttendanceCalendar({
                 borderColor = "#94A3B8";
                 textColor = DarkPalette.textPrimary;
               } else if (isToday) {
-                borderColor = DarkPalette.accent;
+                borderColor = DarkPalette.borderStrong;
                 textColor = DarkPalette.textPrimary;
               }
 
               if (isSelected) {
-                borderColor = "#F8FAFC";
+                borderColor = "#F4F4F6";
               }
 
               return (
@@ -237,7 +248,7 @@ export default function AttendanceCalendar({
                   style={{
                     flex: 1,
                     aspectRatio: 1,
-                    borderRadius: 11,
+                    borderRadius: 10,
                     overflow: "hidden",
                     backgroundColor: bgColor,
                     borderWidth: isSelected ? 2 : 1.25,
@@ -259,13 +270,13 @@ export default function AttendanceCalendar({
                       <View
                         style={{
                           flex: 1,
-                          backgroundColor: "rgba(16, 185, 129, 0.30)",
+                          backgroundColor: DarkPalette.presentBoxBg,
                         }}
                       />
                       <View
                         style={{
                           flex: 1,
-                          backgroundColor: "rgba(239, 68, 68, 0.30)",
+                          backgroundColor: DarkPalette.absentBoxBg,
                         }}
                       />
                     </View>
@@ -277,19 +288,46 @@ export default function AttendanceCalendar({
                         status !== "none" || isSelected || isToday
                           ? "mono-bold"
                           : "mono-medium",
-                      fontSize: 13,
+                      fontSize: 12.5,
                       color: textColor,
                     }}
                   >
                     {cell.dayNumber}
                   </Text>
 
-                  {/* Tiny count indicator when multiple classes logged that day */}
-                  {totalSessions > 1 && (
+                  {hasEvent && (
                     <View
                       style={{
                         position: "absolute",
-                        bottom: 3,
+                        top: 4,
+                        left: 4,
+                        width: 5,
+                        height: 5,
+                        borderRadius: 3,
+                        backgroundColor: DarkPalette.eventBright,
+                      }}
+                    />
+                  )}
+
+                  {isToday && (
+                    <View
+                      style={{
+                        position: "absolute",
+                        top: 4,
+                        right: 4,
+                        width: 4.5,
+                        height: 4.5,
+                        borderRadius: 3,
+                        backgroundColor: "#F4F4F6",
+                      }}
+                    />
+                  )}
+
+                  {totalSessions > 1 ? (
+                    <View
+                      style={{
+                        position: "absolute",
+                        bottom: 2,
                         right: 4,
                       }}
                     >
@@ -303,21 +341,20 @@ export default function AttendanceCalendar({
                         ×{totalSessions}
                       </Text>
                     </View>
-                  )}
-
-                  {/* Subtle dot for Today */}
-                  {isToday && (
-                    <View
-                      style={{
-                        position: "absolute",
-                        top: 4,
-                        right: 4,
-                        width: 5,
-                        height: 5,
-                        borderRadius: 3,
-                        backgroundColor: "#A5B4FC",
-                      }}
-                    />
+                  ) : (
+                    status === "none" &&
+                    isScheduledDay && (
+                      <View
+                        style={{
+                          position: "absolute",
+                          bottom: 4,
+                          width: 4,
+                          height: 4,
+                          borderRadius: 2,
+                          backgroundColor: DarkPalette.textMuted,
+                        }}
+                      />
+                    )
                   )}
                 </Pressable>
               );
@@ -329,11 +366,11 @@ export default function AttendanceCalendar({
       {/* Legend + Month Summary */}
       <View
         style={{
-          marginTop: 16,
-          paddingTop: 14,
+          marginTop: 14,
+          paddingTop: 12,
           borderTopWidth: 1,
           borderTopColor: DarkPalette.border,
-          gap: 12,
+          gap: 10,
         }}
       >
         <View
@@ -341,88 +378,108 @@ export default function AttendanceCalendar({
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: 10,
           }}
         >
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+            <View
+              style={{
+                width: 12,
+                height: 12,
+                borderRadius: 3.5,
+                backgroundColor: DarkPalette.presentBoxBg,
+                borderWidth: 1.25,
+                borderColor: DarkPalette.present,
+              }}
+            />
+            <Text
+              style={{
+                fontFamily: "sans-medium",
+                fontSize: 11.5,
+                color: DarkPalette.textSecondary,
+              }}
+            >
+              Present
+            </Text>
+          </View>
+
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+            <View
+              style={{
+                width: 12,
+                height: 12,
+                borderRadius: 3.5,
+                backgroundColor: DarkPalette.absentBoxBg,
+                borderWidth: 1.25,
+                borderColor: DarkPalette.absent,
+              }}
+            />
+            <Text
+              style={{
+                fontFamily: "sans-medium",
+                fontSize: 11.5,
+                color: DarkPalette.textSecondary,
+              }}
+            >
+              Absent
+            </Text>
+          </View>
+
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+            <View
+              style={{
+                width: 12,
+                height: 12,
+                borderRadius: 3.5,
+                overflow: "hidden",
+                flexDirection: "row",
+                borderWidth: 1.25,
+                borderColor: "#94A3B8",
+              }}
+            >
               <View
                 style={{
-                  width: 14,
-                  height: 14,
-                  borderRadius: 4,
-                  backgroundColor: "rgba(16, 185, 129, 0.32)",
-                  borderWidth: 1.25,
-                  borderColor: DarkPalette.present,
+                  flex: 1,
+                  backgroundColor: DarkPalette.presentBoxBg,
                 }}
               />
-              <Text
-                style={{
-                  fontFamily: "sans-medium",
-                  fontSize: 12,
-                  color: DarkPalette.textSecondary,
-                }}
-              >
-                Present
-              </Text>
-            </View>
-
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
               <View
                 style={{
-                  width: 14,
-                  height: 14,
-                  borderRadius: 4,
-                  backgroundColor: "rgba(239, 68, 68, 0.32)",
-                  borderWidth: 1.25,
-                  borderColor: DarkPalette.absent,
+                  flex: 1,
+                  backgroundColor: DarkPalette.absentBoxBg,
                 }}
               />
-              <Text
-                style={{
-                  fontFamily: "sans-medium",
-                  fontSize: 12,
-                  color: DarkPalette.textSecondary,
-                }}
-              >
-                Absent
-              </Text>
             </View>
+            <Text
+              style={{
+                fontFamily: "sans-medium",
+                fontSize: 11.5,
+                color: DarkPalette.textSecondary,
+              }}
+            >
+              Mixed
+            </Text>
+          </View>
 
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-              <View
-                style={{
-                  width: 14,
-                  height: 14,
-                  borderRadius: 4,
-                  overflow: "hidden",
-                  flexDirection: "row",
-                  borderWidth: 1.25,
-                  borderColor: "#94A3B8",
-                }}
-              >
-                <View
-                  style={{
-                    flex: 1,
-                    backgroundColor: "rgba(16, 185, 129, 0.35)",
-                  }}
-                />
-                <View
-                  style={{
-                    flex: 1,
-                    backgroundColor: "rgba(239, 68, 68, 0.35)",
-                  }}
-                />
-              </View>
-              <Text
-                style={{
-                  fontFamily: "sans-medium",
-                  fontSize: 12,
-                  color: DarkPalette.textSecondary,
-                }}
-              >
-                Mixed
-              </Text>
-            </View>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+            <View
+              style={{
+                width: 6,
+                height: 6,
+                borderRadius: 3,
+                backgroundColor: DarkPalette.eventBright,
+              }}
+            />
+            <Text
+              style={{
+                fontFamily: "sans-medium",
+                fontSize: 11.5,
+                color: DarkPalette.textSecondary,
+              }}
+            >
+              Event
+            </Text>
           </View>
         </View>
 
@@ -430,11 +487,11 @@ export default function AttendanceCalendar({
           style={{
             flexDirection: "row",
             backgroundColor: DarkPalette.surfaceElevated,
-            borderRadius: 14,
+            borderRadius: 12,
             borderWidth: 1,
             borderColor: DarkPalette.border,
-            paddingVertical: 10,
-            paddingHorizontal: 14,
+            paddingVertical: 9,
+            paddingHorizontal: 12,
             justifyContent: "space-between",
             alignItems: "center",
           }}
@@ -443,7 +500,7 @@ export default function AttendanceCalendar({
             <Text
               style={{
                 fontFamily: "mono-bold",
-                fontSize: 12.5,
+                fontSize: 12,
                 color: DarkPalette.presentBright,
               }}
             >
@@ -452,7 +509,7 @@ export default function AttendanceCalendar({
             <Text
               style={{
                 fontFamily: "mono-bold",
-                fontSize: 12.5,
+                fontSize: 12,
                 color: DarkPalette.absentBright,
               }}
             >
@@ -462,7 +519,7 @@ export default function AttendanceCalendar({
           <Text
             style={{
               fontFamily: "mono-bold",
-              fontSize: 12.5,
+              fontSize: 12,
               color:
                 monthSummary.pct === null
                   ? DarkPalette.textMuted

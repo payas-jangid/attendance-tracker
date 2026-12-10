@@ -4,12 +4,19 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AttendanceCalendar from "@/components/AttendanceCalendar";
-import { DayAttendanceRecord } from "@/constants/subjectData";
+import EventFormModal, { EventFormValues } from "@/components/EventFormModal";
+import {
+  DayAttendanceRecord,
+  SubjectEventItem,
+  WeekdayIndex,
+} from "@/constants/subjectData";
 import { DarkPalette } from "@/constants/theme";
 import { useSubjects } from "@/context/SubjectContext";
 import {
   formatReadableDate,
+  formatTime12h,
   getDayBoxStatus,
+  getEventDateTime,
   parseDateKey,
   toDateKey,
 } from "@/utils/attendance";
@@ -23,8 +30,15 @@ export default function CalendarScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ subjectId?: string }>();
-  const { subjects, logAttendance, decrementAttendance, setDayAttendance } =
-    useSubjects();
+  const {
+    subjects,
+    logAttendance,
+    decrementAttendance,
+    setDayAttendance,
+    addSubjectEvent,
+    updateSubjectEvent,
+    deleteSubjectEvent,
+  } = useSubjects();
 
   const today = new Date();
   const todayKey = toDateKey(today);
@@ -33,6 +47,12 @@ export default function CalendarScreen() {
   const [viewMonth, setViewMonth] = useState(today.getMonth());
   const [selectedDateKey, setSelectedDateKey] = useState(todayKey);
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>("all");
+
+  const [eventModalVisible, setEventModalVisible] = useState(false);
+  const [editingEvent, setEditingEvent] = useState<{
+    subjectId: string;
+    event: SubjectEventItem;
+  } | null>(null);
 
   useEffect(() => {
     if (params.subjectId) {
@@ -75,6 +95,65 @@ export default function CalendarScreen() {
     return combined;
   }, [subjects, activeSubject]);
 
+  const eventDates = useMemo(() => {
+    const dates = new Set<string>();
+    const source = activeSubject ? [activeSubject] : subjects;
+    for (const sub of source) {
+      for (const ev of sub.events) {
+        dates.add(ev.dateKey);
+      }
+    }
+    return dates;
+  }, [subjects, activeSubject]);
+
+  const scheduledWeekdays = useMemo(() => {
+    const days = new Set<WeekdayIndex>();
+    const source = activeSubject ? [activeSubject] : subjects;
+    for (const sub of source) {
+      for (const d of sub.classDays) {
+        days.add(d);
+      }
+    }
+    return days;
+  }, [subjects, activeSubject]);
+
+  const selectedDateEvents = useMemo(() => {
+    const source = activeSubject ? [activeSubject] : subjects;
+    const list: {
+      subjectId: string;
+      subjectName: string;
+      event: SubjectEventItem;
+    }[] = [];
+
+    for (const sub of source) {
+      for (const ev of sub.events) {
+        if (ev.dateKey === selectedDateKey) {
+          list.push({
+            subjectId: sub.id,
+            subjectName: sub.name,
+            event: ev,
+          });
+        }
+      }
+    }
+    list.sort(
+      (a, b) =>
+        getEventDateTime(a.event.dateKey, a.event.time).getTime() -
+        getEventDateTime(b.event.dateKey, b.event.time).getTime(),
+    );
+    return list;
+  }, [subjects, activeSubject, selectedDateKey]);
+
+  const selectedWeekday = parseDateKey(selectedDateKey).getDay() as WeekdayIndex;
+
+  const sortedSubjectsForSelectedDay = useMemo(() => {
+    return [...subjects].sort((a, b) => {
+      const aScheduled = a.classDays.includes(selectedWeekday) ? 0 : 1;
+      const bScheduled = b.classDays.includes(selectedWeekday) ? 0 : 1;
+      return aScheduled - bScheduled;
+    });
+  }, [subjects, selectedWeekday]);
+
   const handlePrevMonth = () => {
     if (viewMonth === 0) {
       setViewYear((y) => y - 1);
@@ -112,6 +191,34 @@ export default function CalendarScreen() {
     }
   };
 
+  const handleSaveEvent = (values: EventFormValues) => {
+    if (editingEvent) {
+      if (editingEvent.subjectId !== values.subjectId) {
+        deleteSubjectEvent(editingEvent.subjectId, editingEvent.event.id);
+        addSubjectEvent(values.subjectId, {
+          title: values.title,
+          dateKey: values.dateKey,
+          time: values.time,
+          note: values.note,
+        });
+      } else {
+        updateSubjectEvent(values.subjectId, editingEvent.event.id, {
+          title: values.title,
+          dateKey: values.dateKey,
+          time: values.time,
+          note: values.note,
+        });
+      }
+    } else {
+      addSubjectEvent(values.subjectId, {
+        title: values.title,
+        dateKey: values.dateKey,
+        time: values.time,
+        note: values.note,
+      });
+    }
+  };
+
   const selectedDayRecord = aggregatedLogs[selectedDateKey];
   const selectedDayStatus = getDayBoxStatus(selectedDayRecord);
 
@@ -120,15 +227,15 @@ export default function CalendarScreen() {
       style={{
         flex: 1,
         backgroundColor: DarkPalette.bg,
-        paddingTop: Math.max(insets.top, 14) + 8,
+        paddingTop: Math.max(insets.top, 14) + 6,
       }}
     >
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
-          paddingHorizontal: 20,
+          paddingHorizontal: 18,
           paddingBottom: Math.max(insets.bottom, 16) + 108,
-          gap: 16,
+          gap: 14,
         }}
       >
         {/* Header */}
@@ -136,7 +243,7 @@ export default function CalendarScreen() {
           <Text
             style={{
               fontFamily: "display-bold",
-              fontSize: 30,
+              fontSize: 28,
               color: DarkPalette.textPrimary,
               letterSpacing: -0.5,
             }}
@@ -146,12 +253,12 @@ export default function CalendarScreen() {
           <Text
             style={{
               fontFamily: "sans-medium",
-              fontSize: 13.5,
+              fontSize: 13,
               color: DarkPalette.textSecondary,
-              marginTop: 2,
+              marginTop: 1,
             }}
           >
-            Tap any day box to inspect or log attendance
+            Green for present, red for absent, amber dots for reminders
           </Text>
         </View>
 
@@ -168,27 +275,27 @@ export default function CalendarScreen() {
                 setSelectedSubjectId("all");
               }}
               style={{
-                paddingHorizontal: 14,
-                paddingVertical: 9,
+                paddingHorizontal: 13,
+                paddingVertical: 8,
                 borderRadius: 999,
                 backgroundColor:
                   selectedSubjectId === "all"
-                    ? DarkPalette.accentSoft
+                    ? DarkPalette.accentSolid
                     : DarkPalette.surface,
                 borderWidth: 1,
                 borderColor:
                   selectedSubjectId === "all"
-                    ? DarkPalette.accentBorder
+                    ? DarkPalette.accentSolid
                     : DarkPalette.border,
               }}
             >
               <Text
                 style={{
                   fontFamily: "sans-bold",
-                  fontSize: 13,
+                  fontSize: 12.5,
                   color:
                     selectedSubjectId === "all"
-                      ? "#A5B4FC"
+                      ? DarkPalette.accentSolidText
                       : DarkPalette.textSecondary,
                 }}
               >
@@ -206,33 +313,24 @@ export default function CalendarScreen() {
                     setSelectedSubjectId(subject.id);
                   }}
                   style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 7,
-                    paddingHorizontal: 14,
-                    paddingVertical: 9,
+                    paddingHorizontal: 13,
+                    paddingVertical: 8,
                     borderRadius: 999,
                     backgroundColor: active
-                      ? `${subject.color}26`
+                      ? DarkPalette.accentSolid
                       : DarkPalette.surface,
                     borderWidth: 1,
-                    borderColor: active ? subject.color : DarkPalette.border,
+                    borderColor: active
+                      ? DarkPalette.accentSolid
+                      : DarkPalette.border,
                   }}
                 >
-                  <View
-                    style={{
-                      width: 8,
-                      height: 8,
-                      borderRadius: 4,
-                      backgroundColor: subject.color,
-                    }}
-                  />
                   <Text
                     style={{
                       fontFamily: active ? "sans-bold" : "sans-medium",
-                      fontSize: 13,
+                      fontSize: 12.5,
                       color: active
-                        ? DarkPalette.textPrimary
+                        ? DarkPalette.accentSolidText
                         : DarkPalette.textSecondary,
                     }}
                   >
@@ -250,6 +348,8 @@ export default function CalendarScreen() {
           monthIndex={viewMonth}
           selectedDateKey={selectedDateKey}
           logsByDate={aggregatedLogs}
+          eventDates={eventDates}
+          scheduledWeekdays={scheduledWeekdays}
           onSelectDate={handleSelectDate}
           onPrevMonth={handlePrevMonth}
           onNextMonth={handleNextMonth}
@@ -260,11 +360,11 @@ export default function CalendarScreen() {
         <View
           style={{
             backgroundColor: DarkPalette.surface,
-            borderRadius: 24,
+            borderRadius: 20,
             borderWidth: 1,
             borderColor: DarkPalette.borderStrong,
-            padding: 18,
-            gap: 14,
+            padding: 15,
+            gap: 12,
           }}
         >
           <View
@@ -272,15 +372,15 @@ export default function CalendarScreen() {
               flexDirection: "row",
               alignItems: "center",
               justifyContent: "space-between",
-              gap: 10,
+              gap: 8,
             }}
           >
             <View style={{ flex: 1 }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
                 <Text
                   style={{
                     fontFamily: "display-semibold",
-                    fontSize: 17,
+                    fontSize: 16,
                     color: DarkPalette.textPrimary,
                   }}
                 >
@@ -289,7 +389,7 @@ export default function CalendarScreen() {
                 {selectedDateKey === todayKey && (
                   <View
                     style={{
-                      paddingHorizontal: 7,
+                      paddingHorizontal: 6,
                       paddingVertical: 2,
                       borderRadius: 6,
                       backgroundColor: DarkPalette.accentSoft,
@@ -300,8 +400,8 @@ export default function CalendarScreen() {
                     <Text
                       style={{
                         fontFamily: "sans-bold",
-                        fontSize: 10,
-                        color: "#A5B4FC",
+                        fontSize: 9.5,
+                        color: DarkPalette.textPrimary,
                       }}
                     >
                       TODAY
@@ -312,9 +412,9 @@ export default function CalendarScreen() {
               <Text
                 style={{
                   fontFamily: "sans-medium",
-                  fontSize: 12.5,
+                  fontSize: 12,
                   color: DarkPalette.textSecondary,
-                  marginTop: 3,
+                  marginTop: 2,
                 }}
               >
                 {selectedDayStatus === "none"
@@ -322,14 +422,116 @@ export default function CalendarScreen() {
                   : `${selectedDayRecord?.present ?? 0} Present · ${selectedDayRecord?.absent ?? 0} Absent`}
               </Text>
             </View>
+
+            {subjects.length > 0 && (
+              <Pressable
+                onPress={() => {
+                  triggerLightHaptic();
+                  setEditingEvent(null);
+                  setEventModalVisible(true);
+                }}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 4,
+                  paddingHorizontal: 10,
+                  paddingVertical: 7,
+                  borderRadius: 10,
+                  backgroundColor: DarkPalette.eventBg,
+                  borderWidth: 1,
+                  borderColor: DarkPalette.eventBorder,
+                }}
+              >
+                <Ionicons
+                  name="alarm-outline"
+                  size={14}
+                  color={DarkPalette.eventBright}
+                />
+                <Text
+                  style={{
+                    fontFamily: "sans-bold",
+                    fontSize: 11.5,
+                    color: DarkPalette.eventBright,
+                  }}
+                >
+                  + Event
+                </Text>
+              </Pressable>
+            )}
           </View>
+
+          {/* Events on Selected Date */}
+          {selectedDateEvents.length > 0 && (
+            <View style={{ gap: 6 }}>
+              {selectedDateEvents.map((item) => (
+                <Pressable
+                  key={`${item.subjectId}-${item.event.id}`}
+                  onPress={() => {
+                    triggerLightHaptic();
+                    setEditingEvent({
+                      subjectId: item.subjectId,
+                      event: item.event,
+                    });
+                    setEventModalVisible(true);
+                  }}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    paddingHorizontal: 11,
+                    paddingVertical: 8,
+                    borderRadius: 11,
+                    backgroundColor: DarkPalette.eventBg,
+                    borderWidth: 1,
+                    borderColor: DarkPalette.eventBorder,
+                    gap: 8,
+                  }}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        fontFamily: "sans-semibold",
+                        fontSize: 13,
+                        color: DarkPalette.textPrimary,
+                      }}
+                    >
+                      {item.event.title} · {item.subjectName}
+                    </Text>
+                    {item.event.note ? (
+                      <Text
+                        numberOfLines={1}
+                        style={{
+                          fontFamily: "sans-regular",
+                          fontSize: 11,
+                          color: DarkPalette.textSecondary,
+                          marginTop: 1,
+                        }}
+                      >
+                        {item.event.note}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <Text
+                    style={{
+                      fontFamily: "mono-bold",
+                      fontSize: 11.5,
+                      color: DarkPalette.eventBright,
+                    }}
+                  >
+                    {formatTime12h(item.event.time)}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
 
           {subjects.length === 0 ? (
             <Pressable
               onPress={() => router.push("/")}
               style={{
-                paddingVertical: 14,
-                borderRadius: 14,
+                paddingVertical: 13,
+                borderRadius: 12,
                 backgroundColor: DarkPalette.surfaceElevated,
                 borderWidth: 1,
                 borderColor: DarkPalette.border,
@@ -339,22 +541,34 @@ export default function CalendarScreen() {
               <Text
                 style={{
                   fontFamily: "sans-semibold",
-                  fontSize: 13.5,
-                  color: "#A5B4FC",
+                  fontSize: 13,
+                  color: DarkPalette.textPrimary,
                 }}
               >
                 Add subjects on the Attendance tab to start logging
               </Text>
             </Pressable>
           ) : activeSubject ? (
-            // Single Subject Inspector
             (() => {
               const rec = activeSubject.logs[selectedDateKey] ?? {
                 present: 0,
                 absent: 0,
               };
+              const isScheduled = activeSubject.classDays.includes(selectedWeekday);
               return (
-                <View style={{ gap: 12 }}>
+                <View style={{ gap: 10 }}>
+                  {isScheduled && (
+                    <Text
+                      style={{
+                        fontFamily: "sans-medium",
+                        fontSize: 11.5,
+                        color: DarkPalette.textSecondary,
+                      }}
+                    >
+                      Scheduled class day for {activeSubject.name}
+                    </Text>
+                  )}
+
                   <View style={{ flexDirection: "row", gap: 10 }}>
                     <Pressable
                       onPress={() => {
@@ -371,8 +585,8 @@ export default function CalendarScreen() {
                         alignItems: "center",
                         justifyContent: "center",
                         gap: 6,
-                        paddingVertical: 12,
-                        borderRadius: 14,
+                        paddingVertical: 11,
+                        borderRadius: 12,
                         backgroundColor: DarkPalette.presentBg,
                         borderWidth: 1,
                         borderColor: DarkPalette.presentBorder,
@@ -380,13 +594,13 @@ export default function CalendarScreen() {
                     >
                       <Ionicons
                         name="checkmark-circle"
-                        size={17}
+                        size={16}
                         color={DarkPalette.presentBright}
                       />
                       <Text
                         style={{
                           fontFamily: "sans-bold",
-                          fontSize: 13.5,
+                          fontSize: 13,
                           color: DarkPalette.presentBright,
                         }}
                       >
@@ -409,8 +623,8 @@ export default function CalendarScreen() {
                         alignItems: "center",
                         justifyContent: "center",
                         gap: 6,
-                        paddingVertical: 12,
-                        borderRadius: 14,
+                        paddingVertical: 11,
+                        borderRadius: 12,
                         backgroundColor: DarkPalette.absentBg,
                         borderWidth: 1,
                         borderColor: DarkPalette.absentBorder,
@@ -418,13 +632,13 @@ export default function CalendarScreen() {
                     >
                       <Ionicons
                         name="close-circle"
-                        size={17}
+                        size={16}
                         color={DarkPalette.absentBright}
                       />
                       <Text
                         style={{
                           fontFamily: "sans-bold",
-                          fontSize: 13.5,
+                          fontSize: 13,
                           color: DarkPalette.absentBright,
                         }}
                       >
@@ -447,8 +661,8 @@ export default function CalendarScreen() {
                           }}
                           style={{
                             flex: 1,
-                            paddingVertical: 9,
-                            borderRadius: 12,
+                            paddingVertical: 8,
+                            borderRadius: 10,
                             backgroundColor: DarkPalette.surfaceElevated,
                             borderWidth: 1,
                             borderColor: DarkPalette.border,
@@ -478,8 +692,8 @@ export default function CalendarScreen() {
                           }}
                           style={{
                             flex: 1,
-                            paddingVertical: 9,
-                            borderRadius: 12,
+                            paddingVertical: 8,
+                            borderRadius: 10,
                             backgroundColor: DarkPalette.surfaceElevated,
                             borderWidth: 1,
                             borderColor: DarkPalette.border,
@@ -503,9 +717,9 @@ export default function CalendarScreen() {
                           setDayAttendance(activeSubject.id, selectedDateKey, 0, 0);
                         }}
                         style={{
-                          paddingHorizontal: 14,
-                          paddingVertical: 9,
-                          borderRadius: 12,
+                          paddingHorizontal: 13,
+                          paddingVertical: 8,
+                          borderRadius: 10,
                           backgroundColor: DarkPalette.surfaceElevated,
                           borderWidth: 1,
                           borderColor: DarkPalette.border,
@@ -528,102 +742,115 @@ export default function CalendarScreen() {
               );
             })()
           ) : (
-            // All Subjects Day Breakdown
-            <View style={{ gap: 10 }}>
-              {subjects.map((subject) => {
+            <View style={{ gap: 8 }}>
+              {sortedSubjectsForSelectedDay.map((subject) => {
                 const rec = subject.logs[selectedDateKey] ?? {
                   present: 0,
                   absent: 0,
                 };
                 const hasAny = rec.present > 0 || rec.absent > 0;
+                const isScheduled = subject.classDays.includes(selectedWeekday);
 
                 return (
                   <View
                     key={subject.id}
                     style={{
                       backgroundColor: DarkPalette.surfaceElevated,
-                      borderRadius: 16,
+                      borderRadius: 14,
                       borderWidth: 1,
                       borderColor: DarkPalette.border,
-                      padding: 12,
+                      paddingHorizontal: 12,
+                      paddingVertical: 10,
                       flexDirection: "row",
                       alignItems: "center",
                       justifyContent: "space-between",
-                      gap: 10,
+                      gap: 8,
                     }}
                   >
-                    <View
-                      style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: 10,
-                        flex: 1,
-                      }}
-                    >
+                    <View style={{ flex: 1 }}>
                       <View
                         style={{
-                          width: 9,
-                          height: 24,
-                          borderRadius: 4,
-                          backgroundColor: subject.color,
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: 6,
                         }}
-                      />
-                      <View style={{ flex: 1 }}>
+                      >
                         <Text
                           numberOfLines={1}
                           style={{
                             fontFamily: "sans-semibold",
-                            fontSize: 14,
+                            fontSize: 13.5,
                             color: DarkPalette.textPrimary,
+                            flexShrink: 1,
                           }}
                         >
                           {subject.name}
                         </Text>
-                        <View
-                          style={{
-                            flexDirection: "row",
-                            alignItems: "center",
-                            gap: 8,
-                            marginTop: 2,
-                          }}
-                        >
-                          {!hasAny ? (
+                        {isScheduled && (
+                          <View
+                            style={{
+                              paddingHorizontal: 5,
+                              paddingVertical: 1.5,
+                              borderRadius: 5,
+                              backgroundColor: DarkPalette.accentSoft,
+                            }}
+                          >
                             <Text
                               style={{
-                                fontFamily: "sans-regular",
-                                fontSize: 11.5,
-                                color: DarkPalette.textMuted,
+                                fontFamily: "sans-bold",
+                                fontSize: 9.5,
+                                color: DarkPalette.textSecondary,
                               }}
                             >
-                              Not logged
+                              CLASS DAY
                             </Text>
-                          ) : (
-                            <>
-                              {rec.present > 0 && (
-                                <Text
-                                  style={{
-                                    fontFamily: "mono-bold",
-                                    fontSize: 11.5,
-                                    color: DarkPalette.presentBright,
-                                  }}
-                                >
-                                  Present ×{rec.present}
-                                </Text>
-                              )}
-                              {rec.absent > 0 && (
-                                <Text
-                                  style={{
-                                    fontFamily: "mono-bold",
-                                    fontSize: 11.5,
-                                    color: DarkPalette.absentBright,
-                                  }}
-                                >
-                                  Absent ×{rec.absent}
-                                </Text>
-                              )}
-                            </>
-                          )}
-                        </View>
+                          </View>
+                        )}
+                      </View>
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: 8,
+                          marginTop: 2,
+                        }}
+                      >
+                        {!hasAny ? (
+                          <Text
+                            style={{
+                              fontFamily: "sans-regular",
+                              fontSize: 11,
+                              color: DarkPalette.textMuted,
+                            }}
+                          >
+                            Not logged
+                          </Text>
+                        ) : (
+                          <>
+                            {rec.present > 0 && (
+                              <Text
+                                style={{
+                                  fontFamily: "mono-bold",
+                                  fontSize: 11,
+                                  color: DarkPalette.presentBright,
+                                }}
+                              >
+                                Present ×{rec.present}
+                              </Text>
+                            )}
+                            {rec.absent > 0 && (
+                              <Text
+                                style={{
+                                  fontFamily: "mono-bold",
+                                  fontSize: 11,
+                                  color: DarkPalette.absentBright,
+                                }}
+                              >
+                                Absent ×{rec.absent}
+                              </Text>
+                            )}
+                          </>
+                        )}
                       </View>
                     </View>
 
@@ -635,8 +862,8 @@ export default function CalendarScreen() {
                         }}
                         style={{
                           paddingHorizontal: 10,
-                          paddingVertical: 7,
-                          borderRadius: 10,
+                          paddingVertical: 6,
+                          borderRadius: 9,
                           backgroundColor: DarkPalette.presentBg,
                           borderWidth: 1,
                           borderColor: DarkPalette.presentBorder,
@@ -645,7 +872,7 @@ export default function CalendarScreen() {
                         <Text
                           style={{
                             fontFamily: "mono-bold",
-                            fontSize: 12,
+                            fontSize: 11.5,
                             color: DarkPalette.presentBright,
                           }}
                         >
@@ -660,8 +887,8 @@ export default function CalendarScreen() {
                         }}
                         style={{
                           paddingHorizontal: 10,
-                          paddingVertical: 7,
-                          borderRadius: 10,
+                          paddingVertical: 6,
+                          borderRadius: 9,
                           backgroundColor: DarkPalette.absentBg,
                           borderWidth: 1,
                           borderColor: DarkPalette.absentBorder,
@@ -670,7 +897,7 @@ export default function CalendarScreen() {
                         <Text
                           style={{
                             fontFamily: "mono-bold",
-                            fontSize: 12,
+                            fontSize: 11.5,
                             color: DarkPalette.absentBright,
                           }}
                         >
@@ -685,9 +912,9 @@ export default function CalendarScreen() {
                             setDayAttendance(subject.id, selectedDateKey, 0, 0);
                           }}
                           style={{
-                            width: 30,
-                            height: 30,
-                            borderRadius: 10,
+                            width: 28,
+                            height: 28,
+                            borderRadius: 9,
                             backgroundColor: DarkPalette.surface,
                             alignItems: "center",
                             justifyContent: "center",
@@ -695,7 +922,7 @@ export default function CalendarScreen() {
                         >
                           <Ionicons
                             name="close"
-                            size={15}
+                            size={14}
                             color={DarkPalette.textMuted}
                           />
                         </Pressable>
@@ -708,6 +935,40 @@ export default function CalendarScreen() {
           )}
         </View>
       </ScrollView>
+
+      <EventFormModal
+        visible={eventModalVisible}
+        mode={editingEvent ? "edit" : "create"}
+        subjects={subjects}
+        initialValues={
+          editingEvent
+            ? {
+                subjectId: editingEvent.subjectId,
+                title: editingEvent.event.title,
+                dateKey: editingEvent.event.dateKey,
+                time: editingEvent.event.time,
+                note: editingEvent.event.note,
+              }
+            : {
+                subjectId: activeSubject?.id ?? subjects[0]?.id,
+                dateKey: selectedDateKey,
+              }
+        }
+        onClose={() => {
+          setEventModalVisible(false);
+          setEditingEvent(null);
+        }}
+        onSubmit={handleSaveEvent}
+        onDelete={
+          editingEvent
+            ? () =>
+                deleteSubjectEvent(
+                  editingEvent.subjectId,
+                  editingEvent.event.id,
+                )
+            : undefined
+        }
+      />
     </View>
   );
 }

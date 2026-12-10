@@ -1,67 +1,55 @@
 import { Platform } from "react-native";
 
 export const DarkPalette = {
-  bg: "#090B10",
-  bgSubtle: "#0D111A",
-  surface: "#121723",
-  surfaceElevated: "#181F30",
-  surfacePressed: "#1E263B",
-  border: "#222B40",
-  borderStrong: "#313D5A",
-  textPrimary: "#F8FAFC",
-  textSecondary: "#94A3B8",
-  textMuted: "#64748B",
-  accent: "#818CF8",
-  accentSolid: "#6366F1",
-  accentSoft: "rgba(99, 102, 241, 0.16)",
-  accentBorder: "rgba(129, 140, 248, 0.42)",
-  present: "#10B981",
-  presentBright: "#34D399",
-  presentBg: "rgba(16, 185, 129, 0.16)",
-  presentBoxBg: "rgba(16, 185, 129, 0.24)",
-  presentBorder: "rgba(16, 185, 129, 0.55)",
+  bg: "#090B0F",
+  bgSubtle: "#0E1117",
+  surface: "#12161F",
+  surfaceElevated: "#191E2A",
+  surfacePressed: "#202636",
+  border: "#232938",
+  borderStrong: "#31394D",
+  textPrimary: "#F4F4F6",
+  textSecondary: "#A1A1AA",
+  textMuted: "#71717A",
+  accent: "#E4E4E7",
+  accentSolid: "#FAFAFA",
+  accentSolidText: "#090B0F",
+  accentSoft: "rgba(255, 255, 255, 0.08)",
+  accentBorder: "rgba(255, 255, 255, 0.22)",
+  present: "#22C55E",
+  presentBright: "#4ADE80",
+  presentBg: "rgba(34, 197, 94, 0.12)",
+  presentBoxBg: "rgba(34, 197, 94, 0.24)",
+  presentBorder: "rgba(34, 197, 94, 0.42)",
   absent: "#EF4444",
-  absentBright: "#FCA5A5",
-  absentBg: "rgba(239, 68, 68, 0.16)",
+  absentBright: "#F87171",
+  absentBg: "rgba(239, 68, 68, 0.12)",
   absentBoxBg: "rgba(239, 68, 68, 0.24)",
-  absentBorder: "rgba(239, 68, 68, 0.55)",
-  warning: "#F59E0B",
-  warningBg: "rgba(245, 158, 11, 0.15)",
-  warningBorder: "rgba(245, 158, 11, 0.45)",
-  tabBarBg: "rgba(15, 20, 32, 0.96)",
-  tabBarBorder: "rgba(255, 255, 255, 0.08)",
+  absentBorder: "rgba(239, 68, 68, 0.42)",
+  event: "#F59E0B",
+  eventBright: "#FBBF24",
+  eventBg: "rgba(245, 158, 11, 0.12)",
+  eventBorder: "rgba(245, 158, 11, 0.36)",
+  tabBarBg: "rgba(18, 22, 31, 0.96)",
+  tabBarBorder: "rgba(255, 255, 255, 0.09)",
 } as const;
-
-export const SUBJECT_COLORS = [
-  "#818CF8", // Electric Indigo
-  "#22D3EE", // Cyan
-  "#34D399", // Emerald
-  "#F59E0B", // Amber
-  "#F472B6", // Pink
-  "#A78BFA", // Violet
-  "#38BDF8", // Sky
-  "#FB7185", // Rose
-] as const;
-
-const tintColorLight = "#6366F1";
-const tintColorDark = "#818CF8";
 
 export const Colors = {
   light: {
     text: "#11181C",
     background: "#F8FAFC",
-    tint: tintColorLight,
+    tint: "#18181B",
     icon: "#687076",
     tabIconDefault: "#687076",
-    tabIconSelected: tintColorLight,
+    tabIconSelected: "#18181B",
   },
   dark: {
     text: DarkPalette.textPrimary,
     background: DarkPalette.bg,
-    tint: tintColorDark,
+    tint: DarkPalette.accent,
     icon: DarkPalette.textSecondary,
     tabIconDefault: DarkPalette.textMuted,
-    tabIconSelected: tintColorDark,
+    tabIconSelected: DarkPalette.textPrimary,
   },
 };
 

@@ -10,15 +10,17 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { DarkPalette, SUBJECT_COLORS } from "@/constants/theme";
+import { WeekdayIndex } from "@/constants/subjectData";
+import { DarkPalette } from "@/constants/theme";
+import { sortWeekdaysMondayFirst, WEEKDAY_OPTIONS } from "@/utils/attendance";
 import { triggerLightHaptic, triggerSelectionHaptic } from "@/utils/haptics";
 
 const TARGET_PRESETS = [70, 75, 80, 85, 90] as const;
 
 export interface SubjectFormValues {
   name: string;
-  color: string;
   targetPercentage: number;
+  classDays: WeekdayIndex[];
   present: number;
   absent: number;
 }
@@ -39,8 +41,8 @@ export default function SubjectFormModal({
   onSubmit,
 }: SubjectFormModalProps) {
   const [name, setName] = useState("");
-  const [color, setColor] = useState<string>(SUBJECT_COLORS[0]);
   const [targetPercentage, setTargetPercentage] = useState(75);
+  const [classDays, setClassDays] = useState<WeekdayIndex[]>([]);
   const [presentText, setPresentText] = useState("0");
   const [absentText, setAbsentText] = useState("0");
   const [nameError, setNameError] = useState(false);
@@ -48,8 +50,8 @@ export default function SubjectFormModal({
   useEffect(() => {
     if (!visible) return;
     setName(initialValues?.name ?? "");
-    setColor(initialValues?.color ?? SUBJECT_COLORS[0]);
     setTargetPercentage(initialValues?.targetPercentage ?? 75);
+    setClassDays(sortWeekdaysMondayFirst(initialValues?.classDays ?? []));
     setPresentText(String(initialValues?.present ?? 0));
     setAbsentText(String(initialValues?.absent ?? 0));
     setNameError(false);
@@ -70,6 +72,24 @@ export default function SubjectFormModal({
     setter(String(next));
   };
 
+  const toggleDay = (day: WeekdayIndex) => {
+    triggerSelectionHaptic();
+    setClassDays((prev) => {
+      if (prev.includes(day)) {
+        return prev.filter((d) => d !== day);
+      }
+      return sortWeekdaysMondayFirst([...prev, day]);
+    });
+  };
+
+  const toggleWeekdaysPreset = () => {
+    triggerSelectionHaptic();
+    const weekdays: WeekdayIndex[] = [1, 2, 3, 4, 5];
+    const isAlreadyWeekdays =
+      classDays.length === 5 && weekdays.every((d) => classDays.includes(d));
+    setClassDays(isAlreadyWeekdays ? [] : weekdays);
+  };
+
   const handleSave = () => {
     const trimmed = name.trim();
     if (!trimmed) {
@@ -79,8 +99,8 @@ export default function SubjectFormModal({
     triggerLightHaptic();
     onSubmit({
       name: trimmed,
-      color,
       targetPercentage,
+      classDays,
       present: parseNonNegInt(presentText),
       absent: parseNonNegInt(absentText),
     });
@@ -110,27 +130,26 @@ export default function SubjectFormModal({
           <View
             style={{
               backgroundColor: DarkPalette.surface,
-              borderTopLeftRadius: 28,
-              borderTopRightRadius: 28,
+              borderTopLeftRadius: 26,
+              borderTopRightRadius: 26,
               borderTopWidth: 1,
               borderLeftWidth: 1,
               borderRightWidth: 1,
               borderColor: DarkPalette.borderStrong,
-              paddingHorizontal: 22,
+              paddingHorizontal: 20,
               paddingTop: 12,
-              paddingBottom: Platform.OS === "ios" ? 34 : 24,
+              paddingBottom: Platform.OS === "ios" ? 34 : 22,
               maxHeight: "90%",
             }}
           >
-            {/* Drag Handle */}
             <View
               style={{
-                width: 42,
+                width: 40,
                 height: 4,
                 borderRadius: 2,
                 backgroundColor: DarkPalette.borderStrong,
                 alignSelf: "center",
-                marginBottom: 18,
+                marginBottom: 16,
               }}
             />
 
@@ -139,13 +158,13 @@ export default function SubjectFormModal({
                 flexDirection: "row",
                 alignItems: "center",
                 justifyContent: "space-between",
-                marginBottom: 18,
+                marginBottom: 16,
               }}
             >
               <Text
                 style={{
                   fontFamily: "display-bold",
-                  fontSize: 22,
+                  fontSize: 21,
                   color: DarkPalette.textPrimary,
                 }}
               >
@@ -154,15 +173,19 @@ export default function SubjectFormModal({
               <Pressable
                 onPress={onClose}
                 style={{
-                  width: 34,
-                  height: 34,
-                  borderRadius: 17,
+                  width: 32,
+                  height: 32,
+                  borderRadius: 16,
                   backgroundColor: DarkPalette.surfaceElevated,
                   alignItems: "center",
                   justifyContent: "center",
                 }}
               >
-                <Ionicons name="close" size={18} color={DarkPalette.textSecondary} />
+                <Ionicons
+                  name="close"
+                  size={18}
+                  color={DarkPalette.textSecondary}
+                />
               </Pressable>
             </View>
 
@@ -174,10 +197,10 @@ export default function SubjectFormModal({
               <Text
                 style={{
                   fontFamily: "sans-semibold",
-                  fontSize: 12,
+                  fontSize: 11.5,
                   color: DarkPalette.textSecondary,
                   marginBottom: 8,
-                  letterSpacing: 0.4,
+                  letterSpacing: 0.5,
                   textTransform: "uppercase",
                 }}
               >
@@ -196,9 +219,11 @@ export default function SubjectFormModal({
                   backgroundColor: DarkPalette.surfaceElevated,
                   borderRadius: 14,
                   borderWidth: 1,
-                  borderColor: nameError ? DarkPalette.absent : DarkPalette.borderStrong,
-                  paddingHorizontal: 16,
-                  paddingVertical: 14,
+                  borderColor: nameError
+                    ? DarkPalette.absent
+                    : DarkPalette.borderStrong,
+                  paddingHorizontal: 15,
+                  paddingVertical: 13,
                   fontFamily: "sans-medium",
                   fontSize: 15,
                   color: DarkPalette.textPrimary,
@@ -218,50 +243,77 @@ export default function SubjectFormModal({
                 </Text>
               )}
 
-              {/* Accent Color */}
-              <Text
-                style={{
-                  fontFamily: "sans-semibold",
-                  fontSize: 12,
-                  color: DarkPalette.textSecondary,
-                  marginBottom: 10,
-                  letterSpacing: 0.4,
-                  textTransform: "uppercase",
-                }}
-              >
-                Card Accent Color
-              </Text>
+              {/* Class Days */}
               <View
                 style={{
                   flexDirection: "row",
+                  alignItems: "center",
                   justifyContent: "space-between",
-                  marginBottom: 20,
+                  marginBottom: 10,
                 }}
               >
-                {SUBJECT_COLORS.map((swatch) => {
-                  const selected = color === swatch;
+                <Text
+                  style={{
+                    fontFamily: "sans-semibold",
+                    fontSize: 11.5,
+                    color: DarkPalette.textSecondary,
+                    letterSpacing: 0.5,
+                    textTransform: "uppercase",
+                  }}
+                >
+                  Class Days
+                </Text>
+                <Pressable onPress={toggleWeekdaysPreset}>
+                  <Text
+                    style={{
+                      fontFamily: "sans-semibold",
+                      fontSize: 12,
+                      color: DarkPalette.textSecondary,
+                    }}
+                  >
+                    Mon–Fri
+                  </Text>
+                </Pressable>
+              </View>
+
+              <View
+                style={{
+                  flexDirection: "row",
+                  gap: 6,
+                  marginBottom: 18,
+                }}
+              >
+                {WEEKDAY_OPTIONS.map((opt) => {
+                  const selected = classDays.includes(opt.value);
                   return (
                     <Pressable
-                      key={swatch}
-                      onPress={() => {
-                        triggerSelectionHaptic();
-                        setColor(swatch);
-                      }}
+                      key={opt.value}
+                      onPress={() => toggleDay(opt.value)}
                       style={{
-                        width: 34,
-                        height: 34,
-                        borderRadius: 17,
-                        backgroundColor: swatch,
+                        flex: 1,
+                        paddingVertical: 10,
+                        borderRadius: 11,
                         alignItems: "center",
-                        justifyContent: "center",
-                        borderWidth: selected ? 2.5 : 0,
-                        borderColor: "#FFFFFF",
-                        opacity: selected ? 1 : 0.72,
+                        backgroundColor: selected
+                          ? DarkPalette.accentSolid
+                          : DarkPalette.surfaceElevated,
+                        borderWidth: 1,
+                        borderColor: selected
+                          ? DarkPalette.accentSolid
+                          : DarkPalette.border,
                       }}
                     >
-                      {selected && (
-                        <Ionicons name="checkmark" size={16} color="#090B10" />
-                      )}
+                      <Text
+                        style={{
+                          fontFamily: "sans-bold",
+                          fontSize: 12,
+                          color: selected
+                            ? DarkPalette.accentSolidText
+                            : DarkPalette.textSecondary,
+                        }}
+                      >
+                        {opt.short}
+                      </Text>
                     </Pressable>
                   );
                 })}
@@ -271,20 +323,20 @@ export default function SubjectFormModal({
               <Text
                 style={{
                   fontFamily: "sans-semibold",
-                  fontSize: 12,
+                  fontSize: 11.5,
                   color: DarkPalette.textSecondary,
                   marginBottom: 10,
-                  letterSpacing: 0.4,
+                  letterSpacing: 0.5,
                   textTransform: "uppercase",
                 }}
               >
-                Minimum Attendance Target
+                Minimum Target
               </Text>
               <View
                 style={{
                   flexDirection: "row",
                   gap: 8,
-                  marginBottom: 20,
+                  marginBottom: 18,
                 }}
               >
                 {TARGET_PRESETS.map((preset) => {
@@ -299,22 +351,24 @@ export default function SubjectFormModal({
                       style={{
                         flex: 1,
                         paddingVertical: 10,
-                        borderRadius: 12,
+                        borderRadius: 11,
                         alignItems: "center",
                         backgroundColor: active
-                          ? DarkPalette.accentSoft
+                          ? DarkPalette.accentSolid
                           : DarkPalette.surfaceElevated,
                         borderWidth: 1,
                         borderColor: active
-                          ? DarkPalette.accentBorder
+                          ? DarkPalette.accentSolid
                           : DarkPalette.border,
                       }}
                     >
                       <Text
                         style={{
                           fontFamily: "mono-bold",
-                          fontSize: 13,
-                          color: active ? "#A5B4FC" : DarkPalette.textSecondary,
+                          fontSize: 12.5,
+                          color: active
+                            ? DarkPalette.accentSolidText
+                            : DarkPalette.textSecondary,
                         }}
                       >
                         {preset}%
@@ -328,10 +382,10 @@ export default function SubjectFormModal({
               <Text
                 style={{
                   fontFamily: "sans-semibold",
-                  fontSize: 12,
+                  fontSize: 11.5,
                   color: DarkPalette.textSecondary,
                   marginBottom: 10,
-                  letterSpacing: 0.4,
+                  letterSpacing: 0.5,
                   textTransform: "uppercase",
                 }}
               >
@@ -339,8 +393,7 @@ export default function SubjectFormModal({
                   ? "Starting Counts (Optional)"
                   : "Adjust Total Counts"}
               </Text>
-              <View style={{ flexDirection: "row", gap: 12, marginBottom: 24 }}>
-                {/* Present Stepper */}
+              <View style={{ flexDirection: "row", gap: 10, marginBottom: 22 }}>
                 <View
                   style={{
                     flex: 1,
@@ -348,15 +401,15 @@ export default function SubjectFormModal({
                     borderRadius: 14,
                     borderWidth: 1,
                     borderColor: DarkPalette.border,
-                    padding: 12,
+                    padding: 11,
                   }}
                 >
                   <Text
                     style={{
                       fontFamily: "sans-semibold",
-                      fontSize: 12,
+                      fontSize: 11.5,
                       color: DarkPalette.presentBright,
-                      marginBottom: 8,
+                      marginBottom: 6,
                     }}
                   >
                     Present
@@ -371,15 +424,19 @@ export default function SubjectFormModal({
                     <Pressable
                       onPress={() => adjustCounter(presentText, setPresentText, -1)}
                       style={{
-                        width: 32,
-                        height: 32,
-                        borderRadius: 10,
+                        width: 30,
+                        height: 30,
+                        borderRadius: 9,
                         backgroundColor: DarkPalette.surface,
                         alignItems: "center",
                         justifyContent: "center",
                       }}
                     >
-                      <Ionicons name="remove" size={16} color={DarkPalette.textPrimary} />
+                      <Ionicons
+                        name="remove"
+                        size={15}
+                        color={DarkPalette.textPrimary}
+                      />
                     </Pressable>
                     <TextInput
                       value={presentText}
@@ -387,29 +444,32 @@ export default function SubjectFormModal({
                       keyboardType="number-pad"
                       style={{
                         fontFamily: "mono-bold",
-                        fontSize: 18,
+                        fontSize: 17,
                         color: DarkPalette.textPrimary,
                         textAlign: "center",
-                        minWidth: 40,
+                        minWidth: 36,
                       }}
                     />
                     <Pressable
                       onPress={() => adjustCounter(presentText, setPresentText, 1)}
                       style={{
-                        width: 32,
-                        height: 32,
-                        borderRadius: 10,
+                        width: 30,
+                        height: 30,
+                        borderRadius: 9,
                         backgroundColor: DarkPalette.presentBg,
                         alignItems: "center",
                         justifyContent: "center",
                       }}
                     >
-                      <Ionicons name="add" size={16} color={DarkPalette.presentBright} />
+                      <Ionicons
+                        name="add"
+                        size={15}
+                        color={DarkPalette.presentBright}
+                      />
                     </Pressable>
                   </View>
                 </View>
 
-                {/* Absent Stepper */}
                 <View
                   style={{
                     flex: 1,
@@ -417,15 +477,15 @@ export default function SubjectFormModal({
                     borderRadius: 14,
                     borderWidth: 1,
                     borderColor: DarkPalette.border,
-                    padding: 12,
+                    padding: 11,
                   }}
                 >
                   <Text
                     style={{
                       fontFamily: "sans-semibold",
-                      fontSize: 12,
+                      fontSize: 11.5,
                       color: DarkPalette.absentBright,
-                      marginBottom: 8,
+                      marginBottom: 6,
                     }}
                   >
                     Absent
@@ -440,15 +500,19 @@ export default function SubjectFormModal({
                     <Pressable
                       onPress={() => adjustCounter(absentText, setAbsentText, -1)}
                       style={{
-                        width: 32,
-                        height: 32,
-                        borderRadius: 10,
+                        width: 30,
+                        height: 30,
+                        borderRadius: 9,
                         backgroundColor: DarkPalette.surface,
                         alignItems: "center",
                         justifyContent: "center",
                       }}
                     >
-                      <Ionicons name="remove" size={16} color={DarkPalette.textPrimary} />
+                      <Ionicons
+                        name="remove"
+                        size={15}
+                        color={DarkPalette.textPrimary}
+                      />
                     </Pressable>
                     <TextInput
                       value={absentText}
@@ -456,24 +520,28 @@ export default function SubjectFormModal({
                       keyboardType="number-pad"
                       style={{
                         fontFamily: "mono-bold",
-                        fontSize: 18,
+                        fontSize: 17,
                         color: DarkPalette.textPrimary,
                         textAlign: "center",
-                        minWidth: 40,
+                        minWidth: 36,
                       }}
                     />
                     <Pressable
                       onPress={() => adjustCounter(absentText, setAbsentText, 1)}
                       style={{
-                        width: 32,
-                        height: 32,
-                        borderRadius: 10,
+                        width: 30,
+                        height: 30,
+                        borderRadius: 9,
                         backgroundColor: DarkPalette.absentBg,
                         alignItems: "center",
                         justifyContent: "center",
                       }}
                     >
-                      <Ionicons name="add" size={16} color={DarkPalette.absentBright} />
+                      <Ionicons
+                        name="add"
+                        size={15}
+                        color={DarkPalette.absentBright}
+                      />
                     </Pressable>
                   </View>
                 </View>
@@ -481,13 +549,13 @@ export default function SubjectFormModal({
             </ScrollView>
 
             {/* Footer Actions */}
-            <View style={{ flexDirection: "row", gap: 12 }}>
+            <View style={{ flexDirection: "row", gap: 10 }}>
               <Pressable
                 onPress={onClose}
                 style={{
                   flex: 1,
-                  paddingVertical: 15,
-                  borderRadius: 16,
+                  paddingVertical: 14,
+                  borderRadius: 14,
                   backgroundColor: DarkPalette.surfaceElevated,
                   borderWidth: 1,
                   borderColor: DarkPalette.border,
@@ -497,7 +565,7 @@ export default function SubjectFormModal({
                 <Text
                   style={{
                     fontFamily: "sans-semibold",
-                    fontSize: 15,
+                    fontSize: 14.5,
                     color: DarkPalette.textSecondary,
                   }}
                 >
@@ -508,8 +576,8 @@ export default function SubjectFormModal({
                 onPress={handleSave}
                 style={{
                   flex: 1.5,
-                  paddingVertical: 15,
-                  borderRadius: 16,
+                  paddingVertical: 14,
+                  borderRadius: 14,
                   backgroundColor: DarkPalette.accentSolid,
                   alignItems: "center",
                 }}
@@ -517,8 +585,8 @@ export default function SubjectFormModal({
                 <Text
                   style={{
                     fontFamily: "sans-bold",
-                    fontSize: 15,
-                    color: "#FFFFFF",
+                    fontSize: 14.5,
+                    color: DarkPalette.accentSolidText,
                   }}
                 >
                   {mode === "create" ? "Add Subject" : "Save Changes"}

@@ -1,11 +1,16 @@
 import React from "react";
 import { Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { SubjectItem } from "@/constants/subjectData";
+import { SubjectEventItem, SubjectItem, WeekdayIndex } from "@/constants/subjectData";
 import { DarkPalette } from "@/constants/theme";
 import {
+  formatClassDays,
+  formatReadableDate,
+  formatTime12h,
   getAttendanceStats,
   getDayBoxStatus,
+  getEventCountdownLabel,
+  getEventDateTime,
   getRecentDateKeys,
   parseDateKey,
   toDateKey,
@@ -20,6 +25,8 @@ type SubjectProps = {
   onPressAbsent: () => void;
   onDecrementPresent: () => void;
   onDecrementAbsent: () => void;
+  onPressAddEvent: () => void;
+  onPressEvent: (event: SubjectEventItem) => void;
   onPressEdit: () => void;
   onPressCalendar: () => void;
   onPressDelete: () => void;
@@ -35,6 +42,8 @@ export default function Subject({
   onPressAbsent,
   onDecrementPresent,
   onDecrementAbsent,
+  onPressAddEvent,
+  onPressEvent,
   onPressEdit,
   onPressCalendar,
   onPressDelete,
@@ -44,10 +53,23 @@ export default function Subject({
     subject.absent,
     subject.targetPercentage,
   );
-  const todayKey = toDateKey();
-  const todayLog = subject.logs[todayKey];
-  const recentKeys = getRecentDateKeys(7);
 
+  const now = new Date();
+  const todayKey = toDateKey(now);
+  const todayWeekday = now.getDay() as WeekdayIndex;
+  const hasClassToday = subject.classDays.includes(todayWeekday);
+  const classDaysText = formatClassDays(subject.classDays);
+
+  const upcomingEvents = subject.events
+    .filter((ev) => ev.dateKey >= todayKey)
+    .sort(
+      (a, b) =>
+        getEventDateTime(a.dateKey, a.time).getTime() -
+        getEventDateTime(b.dateKey, b.time).getTime(),
+    );
+  const nextEvent = upcomingEvents[0] ?? null;
+
+  const recentKeys = getRecentDateKeys(7, now);
   const statusColor = stats.isSafe ? DarkPalette.present : DarkPalette.absent;
   const statusBright = stats.isSafe
     ? DarkPalette.presentBright
@@ -61,72 +83,112 @@ export default function Subject({
     <View
       style={{
         backgroundColor: DarkPalette.surface,
-        borderRadius: 22,
+        borderRadius: 16,
         borderWidth: 1,
-        borderColor: isExpanded ? `${subject.color}66` : DarkPalette.border,
-        padding: 16,
-        shadowColor: "#000000",
-        shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.28,
-        shadowRadius: 12,
-        elevation: 4,
+        borderColor: isExpanded ? DarkPalette.borderStrong : DarkPalette.border,
+        paddingHorizontal: 13,
+        paddingVertical: 12,
       }}
     >
-      {/* Top Tappable Summary Area */}
+      {/* Compact Header */}
       <Pressable onPress={onToggleExpand}>
         <View
           style={{
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "space-between",
-            gap: 10,
+            gap: 8,
           }}
         >
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              flex: 1,
-              gap: 10,
-            }}
-          >
-            <View
-              style={{
-                width: 10,
-                height: 28,
-                borderRadius: 5,
-                backgroundColor: subject.color,
-              }}
-            />
-            <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
               <Text
                 numberOfLines={1}
                 style={{
                   fontFamily: "display-semibold",
-                  fontSize: 18,
+                  fontSize: 16,
                   color: DarkPalette.textPrimary,
+                  flexShrink: 1,
                 }}
               >
                 {subject.name}
               </Text>
+              {hasClassToday && (
+                <View
+                  style={{
+                    paddingHorizontal: 6,
+                    paddingVertical: 2,
+                    borderRadius: 6,
+                    backgroundColor: DarkPalette.accentSoft,
+                    borderWidth: 1,
+                    borderColor: DarkPalette.accentBorder,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontFamily: "sans-bold",
+                      fontSize: 9.5,
+                      color: DarkPalette.textPrimary,
+                    }}
+                  >
+                    TODAY
+                  </Text>
+                </View>
+              )}
+            </View>
+
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 6,
+                flexWrap: "wrap",
+              }}
+            >
               <Text
                 style={{
                   fontFamily: "mono-medium",
-                  fontSize: 12,
+                  fontSize: 11.5,
                   color: DarkPalette.textSecondary,
-                  marginTop: 2,
                 }}
               >
-                {subject.present}/{stats.total} classes · {subject.targetPercentage}% goal
+                {subject.present}/{stats.total}
               </Text>
+              <Text style={{ color: DarkPalette.textMuted, fontSize: 11 }}>·</Text>
+              <Text
+                style={{
+                  fontFamily: "sans-medium",
+                  fontSize: 11.5,
+                  color: stats.isSafe
+                    ? DarkPalette.textSecondary
+                    : DarkPalette.absentBright,
+                }}
+              >
+                {stats.statusHint}
+              </Text>
+              {classDaysText.length > 0 && (
+                <>
+                  <Text style={{ color: DarkPalette.textMuted, fontSize: 11 }}>·</Text>
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      fontFamily: "sans-medium",
+                      fontSize: 11.5,
+                      color: DarkPalette.textMuted,
+                    }}
+                  >
+                    {classDaysText}
+                  </Text>
+                </>
+              )}
             </View>
           </View>
 
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
             <View
               style={{
-                paddingHorizontal: 11,
-                paddingVertical: 6,
+                paddingHorizontal: 9,
+                paddingVertical: 4,
                 borderRadius: 999,
                 backgroundColor: statusBg,
                 borderWidth: 1,
@@ -136,7 +198,7 @@ export default function Subject({
               <Text
                 style={{
                   fontFamily: "mono-bold",
-                  fontSize: 13,
+                  fontSize: 12,
                   color: statusBright,
                 }}
               >
@@ -145,19 +207,19 @@ export default function Subject({
             </View>
             <Ionicons
               name={isExpanded ? "chevron-up" : "chevron-down"}
-              size={18}
+              size={16}
               color={DarkPalette.textMuted}
             />
           </View>
         </View>
 
-        {/* Progress Bar with Target Marker */}
+        {/* Slim Progress Bar */}
         <View
           style={{
-            marginTop: 14,
-            height: 7,
+            marginTop: 9,
+            height: 4,
             borderRadius: 999,
-            backgroundColor: "#1B2234",
+            backgroundColor: "#1D222E",
             overflow: "hidden",
             position: "relative",
           }}
@@ -176,91 +238,68 @@ export default function Subject({
               left: `${subject.targetPercentage}%`,
               top: 0,
               bottom: 0,
-              width: 2,
-              backgroundColor: "rgba(248, 250, 252, 0.55)",
+              width: 1.5,
+              backgroundColor: "rgba(255, 255, 255, 0.45)",
             }}
           />
         </View>
+      </Pressable>
 
-        {/* Smart Status Hint + Today Badge */}
-        <View
+      {/* Single-line Next Upcoming Event Preview (when not expanded) */}
+      {!isExpanded && nextEvent && (
+        <Pressable
+          onPress={() => onPressEvent(nextEvent)}
           style={{
+            marginTop: 8,
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "space-between",
-            marginTop: 10,
-            gap: 8,
+            paddingHorizontal: 9,
+            paddingVertical: 5,
+            borderRadius: 9,
+            backgroundColor: DarkPalette.eventBg,
+            borderWidth: 1,
+            borderColor: DarkPalette.eventBorder,
           }}
         >
-          <Text
-            style={{
-              fontFamily: "sans-medium",
-              fontSize: 12.5,
-              color: stats.isSafe
-                ? DarkPalette.textSecondary
-                : DarkPalette.absentBright,
-              flex: 1,
-            }}
-          >
-            {stats.statusHint}
-          </Text>
-
-          {todayLog && (todayLog.present > 0 || todayLog.absent > 0) && (
-            <View
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flex: 1 }}>
+            <Ionicons
+              name="alarm-outline"
+              size={13}
+              color={DarkPalette.eventBright}
+            />
+            <Text
+              numberOfLines={1}
               style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 4,
-                paddingHorizontal: 8,
-                paddingVertical: 3,
-                borderRadius: 8,
-                backgroundColor: DarkPalette.surfaceElevated,
-                borderWidth: 1,
-                borderColor: DarkPalette.border,
+                fontFamily: "sans-semibold",
+                fontSize: 11.5,
+                color: DarkPalette.textPrimary,
+                flex: 1,
               }}
             >
-              <Text
-                style={{
-                  fontFamily: "sans-semibold",
-                  fontSize: 10.5,
-                  color: DarkPalette.textMuted,
-                }}
-              >
-                Today:
-              </Text>
-              {todayLog.present > 0 && (
-                <Text
-                  style={{
-                    fontFamily: "mono-bold",
-                    fontSize: 10.5,
-                    color: DarkPalette.presentBright,
-                  }}
-                >
-                  +{todayLog.present}P
-                </Text>
-              )}
-              {todayLog.absent > 0 && (
-                <Text
-                  style={{
-                    fontFamily: "mono-bold",
-                    fontSize: 10.5,
-                    color: DarkPalette.absentBright,
-                  }}
-                >
-                  +{todayLog.absent}A
-                </Text>
-              )}
-            </View>
-          )}
-        </View>
-      </Pressable>
+              {nextEvent.title} · {formatReadableDate(nextEvent.dateKey, false)} ·{" "}
+              {formatTime12h(nextEvent.time)}
+            </Text>
+          </View>
+          <Text
+            style={{
+              fontFamily: "mono-bold",
+              fontSize: 10.5,
+              color: DarkPalette.eventBright,
+              marginLeft: 6,
+            }}
+          >
+            {getEventCountdownLabel(nextEvent.dateKey, nextEvent.time, now)}
+          </Text>
+        </Pressable>
+      )}
 
-      {/* Quick 1-Tap Action Row */}
+      {/* Compact Action Row */}
       <View
         style={{
           flexDirection: "row",
-          gap: 10,
-          marginTop: 14,
+          gap: 8,
+          marginTop: 10,
         }}
       >
         <Pressable
@@ -273,29 +312,29 @@ export default function Subject({
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "center",
-            gap: 6,
-            paddingVertical: 11,
-            borderRadius: 14,
+            gap: 5,
+            paddingVertical: 7,
+            borderRadius: 11,
             backgroundColor: pressed
-              ? "rgba(16, 185, 129, 0.28)"
+              ? "rgba(34, 197, 94, 0.22)"
               : DarkPalette.presentBg,
             borderWidth: 1,
             borderColor: DarkPalette.presentBorder,
           })}
         >
           <Ionicons
-            name="checkmark-circle"
-            size={17}
+            name="checkmark"
+            size={15}
             color={DarkPalette.presentBright}
           />
           <Text
             style={{
               fontFamily: "sans-bold",
-              fontSize: 13.5,
+              fontSize: 12.5,
               color: DarkPalette.presentBright,
             }}
           >
-            Present +1
+            Present
           </Text>
         </Pressable>
 
@@ -309,52 +348,86 @@ export default function Subject({
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "center",
-            gap: 6,
-            paddingVertical: 11,
-            borderRadius: 14,
+            gap: 5,
+            paddingVertical: 7,
+            borderRadius: 11,
             backgroundColor: pressed
-              ? "rgba(239, 68, 68, 0.28)"
+              ? "rgba(239, 68, 68, 0.22)"
               : DarkPalette.absentBg,
             borderWidth: 1,
             borderColor: DarkPalette.absentBorder,
           })}
         >
           <Ionicons
-            name="close-circle"
-            size={17}
+            name="close"
+            size={15}
             color={DarkPalette.absentBright}
           />
           <Text
             style={{
               fontFamily: "sans-bold",
-              fontSize: 13.5,
+              fontSize: 12.5,
               color: DarkPalette.absentBright,
             }}
           >
-            Absent +1
+            Absent
+          </Text>
+        </Pressable>
+
+        <Pressable
+          onPress={() => {
+            triggerLightHaptic();
+            onPressAddEvent();
+          }}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 4,
+            paddingHorizontal: 10,
+            paddingVertical: 7,
+            borderRadius: 11,
+            backgroundColor: DarkPalette.surfaceElevated,
+            borderWidth: 1,
+            borderColor: DarkPalette.border,
+          }}
+        >
+          <Ionicons
+            name="alarm-outline"
+            size={14}
+            color={DarkPalette.textSecondary}
+          />
+          <Text
+            style={{
+              fontFamily: "sans-semibold",
+              fontSize: 12,
+              color: DarkPalette.textSecondary,
+            }}
+          >
+            Event
           </Text>
         </Pressable>
       </View>
 
-      {/* Expanded Details Drawer */}
+      {/* Expanded Details */}
       {isExpanded && (
         <View
           style={{
-            marginTop: 16,
-            paddingTop: 16,
+            marginTop: 12,
+            paddingTop: 12,
             borderTopWidth: 1,
             borderTopColor: DarkPalette.border,
-            gap: 14,
+            gap: 10,
           }}
         >
           {/* Last 7 Days Mini Strip */}
           <View
             style={{
               backgroundColor: DarkPalette.surfaceElevated,
-              borderRadius: 14,
+              borderRadius: 12,
               borderWidth: 1,
               borderColor: DarkPalette.border,
-              padding: 12,
+              padding: 10,
             }}
           >
             <View
@@ -362,13 +435,13 @@ export default function Subject({
                 flexDirection: "row",
                 justifyContent: "space-between",
                 alignItems: "center",
-                marginBottom: 10,
+                marginBottom: 8,
               }}
             >
               <Text
                 style={{
                   fontFamily: "sans-semibold",
-                  fontSize: 12,
+                  fontSize: 11.5,
                   color: DarkPalette.textSecondary,
                 }}
               >
@@ -381,13 +454,17 @@ export default function Subject({
                 <Text
                   style={{
                     fontFamily: "sans-semibold",
-                    fontSize: 12,
-                    color: "#A5B4FC",
+                    fontSize: 11.5,
+                    color: DarkPalette.textPrimary,
                   }}
                 >
                   Open Calendar
                 </Text>
-                <Ionicons name="arrow-forward" size={12} color="#A5B4FC" />
+                <Ionicons
+                  name="arrow-forward"
+                  size={12}
+                  color={DarkPalette.textPrimary}
+                />
               </Pressable>
             </View>
 
@@ -399,13 +476,13 @@ export default function Subject({
                 const isToday = dateKey === todayKey;
 
                 return (
-                  <View key={dateKey} style={{ flex: 1, alignItems: "center", gap: 5 }}>
+                  <View key={dateKey} style={{ flex: 1, alignItems: "center", gap: 4 }}>
                     <View
                       style={{
                         width: "100%",
                         aspectRatio: 1,
-                        maxWidth: 34,
-                        borderRadius: 9,
+                        maxWidth: 32,
+                        borderRadius: 8,
                         overflow: "hidden",
                         borderWidth: isToday ? 1.5 : 1,
                         borderColor:
@@ -416,7 +493,7 @@ export default function Subject({
                               : status === "mixed"
                                 ? "#94A3B8"
                                 : isToday
-                                  ? DarkPalette.accent
+                                  ? DarkPalette.textPrimary
                                   : DarkPalette.borderStrong,
                         backgroundColor:
                           status === "present"
@@ -453,7 +530,7 @@ export default function Subject({
                       <Text
                         style={{
                           fontFamily: "mono-bold",
-                          fontSize: 11,
+                          fontSize: 10.5,
                           color:
                             status === "present"
                               ? DarkPalette.presentBright
@@ -468,7 +545,7 @@ export default function Subject({
                     <Text
                       style={{
                         fontFamily: isToday ? "sans-bold" : "sans-medium",
-                        fontSize: 10,
+                        fontSize: 9.5,
                         color: isToday ? DarkPalette.textPrimary : DarkPalette.textMuted,
                       }}
                     >
@@ -481,15 +558,16 @@ export default function Subject({
           </View>
 
           {/* Breakdown & Quick Undo */}
-          <View style={{ flexDirection: "row", gap: 10 }}>
+          <View style={{ flexDirection: "row", gap: 8 }}>
             <View
               style={{
                 flex: 1,
                 backgroundColor: DarkPalette.surfaceElevated,
-                borderRadius: 14,
+                borderRadius: 12,
                 borderWidth: 1,
                 borderColor: DarkPalette.border,
-                padding: 12,
+                paddingHorizontal: 11,
+                paddingVertical: 9,
                 flexDirection: "row",
                 alignItems: "center",
                 justifyContent: "space-between",
@@ -503,14 +581,13 @@ export default function Subject({
                     color: DarkPalette.textSecondary,
                   }}
                 >
-                  Attended
+                  Present
                 </Text>
                 <Text
                   style={{
                     fontFamily: "mono-bold",
-                    fontSize: 18,
+                    fontSize: 16,
                     color: DarkPalette.presentBright,
-                    marginTop: 2,
                   }}
                 >
                   {subject.present}
@@ -523,9 +600,9 @@ export default function Subject({
                 }}
                 disabled={subject.present === 0}
                 style={{
-                  paddingHorizontal: 9,
-                  paddingVertical: 6,
-                  borderRadius: 9,
+                  paddingHorizontal: 8,
+                  paddingVertical: 5,
+                  borderRadius: 8,
                   backgroundColor: DarkPalette.surface,
                   opacity: subject.present === 0 ? 0.35 : 1,
                 }}
@@ -533,7 +610,7 @@ export default function Subject({
                 <Text
                   style={{
                     fontFamily: "mono-bold",
-                    fontSize: 12,
+                    fontSize: 11.5,
                     color: DarkPalette.textSecondary,
                   }}
                 >
@@ -546,10 +623,11 @@ export default function Subject({
               style={{
                 flex: 1,
                 backgroundColor: DarkPalette.surfaceElevated,
-                borderRadius: 14,
+                borderRadius: 12,
                 borderWidth: 1,
                 borderColor: DarkPalette.border,
-                padding: 12,
+                paddingHorizontal: 11,
+                paddingVertical: 9,
                 flexDirection: "row",
                 alignItems: "center",
                 justifyContent: "space-between",
@@ -563,14 +641,13 @@ export default function Subject({
                     color: DarkPalette.textSecondary,
                   }}
                 >
-                  Missed
+                  Absent
                 </Text>
                 <Text
                   style={{
                     fontFamily: "mono-bold",
-                    fontSize: 18,
+                    fontSize: 16,
                     color: DarkPalette.absentBright,
-                    marginTop: 2,
                   }}
                 >
                   {subject.absent}
@@ -583,9 +660,9 @@ export default function Subject({
                 }}
                 disabled={subject.absent === 0}
                 style={{
-                  paddingHorizontal: 9,
-                  paddingVertical: 6,
-                  borderRadius: 9,
+                  paddingHorizontal: 8,
+                  paddingVertical: 5,
+                  borderRadius: 8,
                   backgroundColor: DarkPalette.surface,
                   opacity: subject.absent === 0 ? 0.35 : 1,
                 }}
@@ -593,7 +670,7 @@ export default function Subject({
                 <Text
                   style={{
                     fontFamily: "mono-bold",
-                    fontSize: 12,
+                    fontSize: 11.5,
                     color: DarkPalette.textSecondary,
                   }}
                 >
@@ -603,8 +680,110 @@ export default function Subject({
             </View>
           </View>
 
-          {/* Edit / Delete Footer */}
-          <View style={{ flexDirection: "row", gap: 10 }}>
+          {/* Subject Reminders / Events */}
+          <View
+            style={{
+              backgroundColor: DarkPalette.surfaceElevated,
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: DarkPalette.border,
+              padding: 10,
+              gap: 8,
+            }}
+          >
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+              }}
+            >
+              <Text
+                style={{
+                  fontFamily: "sans-semibold",
+                  fontSize: 11.5,
+                  color: DarkPalette.textSecondary,
+                }}
+              >
+                Upcoming Reminders ({upcomingEvents.length})
+              </Text>
+              <Pressable onPress={onPressAddEvent}>
+                <Text
+                  style={{
+                    fontFamily: "sans-bold",
+                    fontSize: 11.5,
+                    color: DarkPalette.eventBright,
+                  }}
+                >
+                  + Add
+                </Text>
+              </Pressable>
+            </View>
+
+            {upcomingEvents.length === 0 ? (
+              <Text
+                style={{
+                  fontFamily: "sans-regular",
+                  fontSize: 11.5,
+                  color: DarkPalette.textMuted,
+                }}
+              >
+                No upcoming quizzes or events scheduled
+              </Text>
+            ) : (
+              upcomingEvents.map((ev) => (
+                <Pressable
+                  key={ev.id}
+                  onPress={() => onPressEvent(ev)}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    paddingVertical: 6,
+                    paddingHorizontal: 8,
+                    borderRadius: 9,
+                    backgroundColor: DarkPalette.surface,
+                    borderWidth: 1,
+                    borderColor: DarkPalette.border,
+                  }}
+                >
+                  <View style={{ flex: 1, gap: 1 }}>
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        fontFamily: "sans-semibold",
+                        fontSize: 12.5,
+                        color: DarkPalette.textPrimary,
+                      }}
+                    >
+                      {ev.title}
+                    </Text>
+                    <Text
+                      style={{
+                        fontFamily: "mono-medium",
+                        fontSize: 11,
+                        color: DarkPalette.textSecondary,
+                      }}
+                    >
+                      {formatReadableDate(ev.dateKey, false)} · {formatTime12h(ev.time)}
+                    </Text>
+                  </View>
+                  <Text
+                    style={{
+                      fontFamily: "mono-bold",
+                      fontSize: 11,
+                      color: DarkPalette.eventBright,
+                    }}
+                  >
+                    {getEventCountdownLabel(ev.dateKey, ev.time, now)}
+                  </Text>
+                </Pressable>
+              ))
+            )}
+          </View>
+
+          {/* Edit / Delete Row */}
+          <View style={{ flexDirection: "row", gap: 8 }}>
             <Pressable
               onPress={onPressEdit}
               style={{
@@ -612,9 +791,9 @@ export default function Subject({
                 flexDirection: "row",
                 alignItems: "center",
                 justifyContent: "center",
-                gap: 6,
-                paddingVertical: 11,
-                borderRadius: 12,
+                gap: 5,
+                paddingVertical: 9,
+                borderRadius: 11,
                 backgroundColor: DarkPalette.surfaceElevated,
                 borderWidth: 1,
                 borderColor: DarkPalette.border,
@@ -622,17 +801,17 @@ export default function Subject({
             >
               <Ionicons
                 name="create-outline"
-                size={16}
+                size={15}
                 color={DarkPalette.textPrimary}
               />
               <Text
                 style={{
                   fontFamily: "sans-semibold",
-                  fontSize: 13,
+                  fontSize: 12.5,
                   color: DarkPalette.textPrimary,
                 }}
               >
-                Edit Subject
+                Edit
               </Text>
             </Pressable>
 
@@ -642,10 +821,10 @@ export default function Subject({
                 flexDirection: "row",
                 alignItems: "center",
                 justifyContent: "center",
-                gap: 6,
-                paddingHorizontal: 16,
-                paddingVertical: 11,
-                borderRadius: 12,
+                gap: 5,
+                paddingHorizontal: 14,
+                paddingVertical: 9,
+                borderRadius: 11,
                 backgroundColor: DarkPalette.absentBg,
                 borderWidth: 1,
                 borderColor: DarkPalette.absentBorder,
@@ -653,13 +832,13 @@ export default function Subject({
             >
               <Ionicons
                 name="trash-outline"
-                size={16}
+                size={15}
                 color={DarkPalette.absentBright}
               />
               <Text
                 style={{
                   fontFamily: "sans-semibold",
-                  fontSize: 13,
+                  fontSize: 12.5,
                   color: DarkPalette.absentBright,
                 }}
               >

@@ -11,29 +11,37 @@ import {
   AttendanceType,
   DayAttendanceRecord,
   ScoreItem,
+  SubjectEventItem,
   SubjectItem,
   SubjectList,
+  WeekdayIndex,
 } from "@/constants/subjectData";
-import { SUBJECT_COLORS } from "@/constants/theme";
-import { toDateKey } from "@/utils/attendance";
+import { sortWeekdaysMondayFirst, toDateKey } from "@/utils/attendance";
 
 const STORAGE_KEY = "@my_tracked_subjects";
 
 export type ExamType = keyof ScoreItem;
 
 export interface AddSubjectOptions {
-  color?: string;
   targetPercentage?: number;
+  classDays?: WeekdayIndex[];
   initialPresent?: number;
   initialAbsent?: number;
 }
 
 export interface EditSubjectUpdates {
   name?: string;
-  color?: string;
   targetPercentage?: number;
+  classDays?: WeekdayIndex[];
   present?: number;
   absent?: number;
+}
+
+export interface EventInput {
+  title: string;
+  dateKey: string;
+  time: string;
+  note?: string;
 }
 
 type SubjectContextType = {
@@ -49,6 +57,13 @@ type SubjectContextType = {
     presentCount: number,
     absentCount: number,
   ) => void;
+  addSubjectEvent: (subjectId: string, event: EventInput) => void;
+  updateSubjectEvent: (
+    subjectId: string,
+    eventId: string,
+    event: EventInput,
+  ) => void;
+  deleteSubjectEvent: (subjectId: string, eventId: string) => void;
   updateScore: (id: string, examType: ExamType, value: string) => void;
   deleteSubject: (id: string) => void;
 };
@@ -66,9 +81,7 @@ function sumLogs(logs: Record<string, DayAttendanceRecord>): DayAttendanceRecord
   return { present, absent };
 }
 
-function cleanLogs(
-  rawLogs: unknown,
-): Record<string, DayAttendanceRecord> {
+function cleanLogs(rawLogs: unknown): Record<string, DayAttendanceRecord> {
   if (!rawLogs || typeof rawLogs !== "object") return {};
   const cleaned: Record<string, DayAttendanceRecord> = {};
   for (const [dateKey, val] of Object.entries(rawLogs as Record<string, unknown>)) {
@@ -81,6 +94,52 @@ function cleanLogs(
     if (p > 0 || a > 0) {
       cleaned[dateKey] = { present: p, absent: a };
     }
+  }
+  return cleaned;
+}
+
+function cleanClassDays(rawDays: unknown): WeekdayIndex[] {
+  if (!Array.isArray(rawDays)) return [];
+  const valid: WeekdayIndex[] = [];
+  for (const d of rawDays) {
+    const num = Number(d);
+    if (Number.isInteger(num) && num >= 0 && num <= 6) {
+      valid.push(num as WeekdayIndex);
+    }
+  }
+  return sortWeekdaysMondayFirst(valid);
+}
+
+function cleanEvents(rawEvents: unknown): SubjectEventItem[] {
+  if (!Array.isArray(rawEvents)) return [];
+  const cleaned: SubjectEventItem[] = [];
+  for (let i = 0; i < rawEvents.length; i++) {
+    const raw = rawEvents[i];
+    if (!raw || typeof raw !== "object") continue;
+    const item = raw as Partial<SubjectEventItem>;
+    const title = typeof item.title === "string" ? item.title.trim() : "";
+    const dateKey =
+      typeof item.dateKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(item.dateKey)
+        ? item.dateKey
+        : "";
+    const time =
+      typeof item.time === "string" && /^\d{2}:\d{2}$/.test(item.time)
+        ? item.time
+        : "09:00";
+    if (!title || !dateKey) continue;
+    cleaned.push({
+      id:
+        typeof item.id === "string" && item.id.length > 0
+          ? item.id
+          : `evt-${Date.now()}-${i}`,
+      title,
+      dateKey,
+      time,
+      note:
+        typeof item.note === "string" && item.note.trim().length > 0
+          ? item.note.trim()
+          : undefined,
+    });
   }
   return cleaned;
 }
@@ -126,18 +185,19 @@ function normalizeSubject(raw: Partial<SubjectItem>, index: number): SubjectItem
   );
 
   return {
-    id: typeof raw.id === "string" && raw.id.length > 0 ? raw.id : `${Date.now()}-${index}`,
+    id:
+      typeof raw.id === "string" && raw.id.length > 0
+        ? raw.id
+        : `${Date.now()}-${index}`,
     name: typeof raw.name === "string" ? raw.name : "Untitled Subject",
-    color:
-      typeof raw.color === "string" && raw.color.startsWith("#")
-        ? raw.color
-        : SUBJECT_COLORS[index % SUBJECT_COLORS.length],
     targetPercentage,
+    classDays: cleanClassDays(raw.classDays),
     basePresent,
     baseAbsent,
     present: basePresent + logSums.present,
     absent: baseAbsent + logSums.absent,
     logs,
+    events: cleanEvents(raw.events),
     scores,
   };
 }
@@ -228,19 +288,18 @@ export function SubjectProvider({ children }: { children: React.ReactNode }) {
         99,
         Math.max(1, Math.floor(options?.targetPercentage ?? 75)),
       );
-      const color =
-        options?.color ?? SUBJECT_COLORS[prev.length % SUBJECT_COLORS.length];
 
       const newSubject: SubjectItem = {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         name: trimmed,
-        color,
         targetPercentage,
+        classDays: sortWeekdaysMondayFirst(options?.classDays ?? []),
         basePresent: initialPresent,
         baseAbsent: initialAbsent,
         present: initialPresent,
         absent: initialAbsent,
         logs: {},
+        events: [],
         scores: { quiz1: "", quiz2: "", mid_sem: "", end_sem: "" },
       };
       return [...prev, newSubject];
@@ -289,11 +348,16 @@ export function SubjectProvider({ children }: { children: React.ReactNode }) {
             ? Math.min(99, Math.max(1, Math.floor(updates.targetPercentage)))
             : sub.targetPercentage;
 
+        const nextClassDays =
+          updates.classDays !== undefined
+            ? sortWeekdaysMondayFirst(updates.classDays)
+            : sub.classDays;
+
         return recalculateSubjectTotals({
           ...sub,
           name: nextName,
-          color: updates.color ?? sub.color,
           targetPercentage: nextTarget,
+          classDays: nextClassDays,
           basePresent: nextBasePresent,
           baseAbsent: nextBaseAbsent,
           logs: nextLogs,
@@ -354,8 +418,6 @@ export function SubjectProvider({ children }: { children: React.ReactNode }) {
             return recalculateSubjectTotals({ ...sub, logs: nextLogs });
           }
 
-          // When no dateKey is given (undo from home card):
-          // 1) Try today's log first
           const todayKey = toDateKey();
           const todayEntry = nextLogs[todayKey];
           if (todayEntry && todayEntry[type] > 0) {
@@ -371,7 +433,6 @@ export function SubjectProvider({ children }: { children: React.ReactNode }) {
             return recalculateSubjectTotals({ ...sub, logs: nextLogs });
           }
 
-          // 2) Try base counter if available, otherwise latest dated log
           const baseKey = type === "present" ? "basePresent" : "baseAbsent";
           if (sub[baseKey] > 0) {
             return recalculateSubjectTotals({
@@ -433,6 +494,68 @@ export function SubjectProvider({ children }: { children: React.ReactNode }) {
     [],
   );
 
+  const addSubjectEvent = useCallback((subjectId: string, event: EventInput) => {
+    const title = event.title.trim();
+    if (!title) return;
+    canPersistRef.current = true;
+
+    const newEvent: SubjectEventItem = {
+      id: `evt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      title,
+      dateKey: event.dateKey,
+      time: event.time,
+      note: event.note?.trim() ? event.note.trim() : undefined,
+    };
+
+    setSubjects((prev) =>
+      prev.map((sub) =>
+        sub.id === subjectId
+          ? { ...sub, events: [...sub.events, newEvent] }
+          : sub,
+      ),
+    );
+  }, []);
+
+  const updateSubjectEvent = useCallback(
+    (subjectId: string, eventId: string, event: EventInput) => {
+      const title = event.title.trim();
+      if (!title) return;
+      canPersistRef.current = true;
+
+      setSubjects((prev) =>
+        prev.map((sub) => {
+          if (sub.id !== subjectId) return sub;
+          return {
+            ...sub,
+            events: sub.events.map((ev) =>
+              ev.id === eventId
+                ? {
+                    ...ev,
+                    title,
+                    dateKey: event.dateKey,
+                    time: event.time,
+                    note: event.note?.trim() ? event.note.trim() : undefined,
+                  }
+                : ev,
+            ),
+          };
+        }),
+      );
+    },
+    [],
+  );
+
+  const deleteSubjectEvent = useCallback((subjectId: string, eventId: string) => {
+    canPersistRef.current = true;
+    setSubjects((prev) =>
+      prev.map((sub) =>
+        sub.id === subjectId
+          ? { ...sub, events: sub.events.filter((ev) => ev.id !== eventId) }
+          : sub,
+      ),
+    );
+  }, []);
+
   const updateScore = useCallback((id: string, examType: ExamType, value: string) => {
     canPersistRef.current = true;
     const sanitized = value.replace(/[^0-9.]/g, "");
@@ -464,6 +587,9 @@ export function SubjectProvider({ children }: { children: React.ReactNode }) {
         logAttendance,
         decrementAttendance,
         setDayAttendance,
+        addSubjectEvent,
+        updateSubjectEvent,
+        deleteSubjectEvent,
         updateScore,
         deleteSubject,
       }}
