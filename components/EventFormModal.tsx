@@ -1,8 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -10,8 +7,10 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import BlurredCenteredModal from "@/components/BlurredCenteredModal";
 import { SubjectList } from "@/constants/subjectData";
 import { DarkPalette } from "@/constants/theme";
+import { Portal } from "@/context/PortalContext";
 import {
   addDaysToDateKey,
   formatReadableDate,
@@ -73,45 +72,45 @@ function buildTime24(hour12: number, minute: number, period: "AM" | "PM"): strin
   return `${String(h24).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
 }
 
-export default function EventFormModal({
-  visible,
+function EventFormBody({
   mode,
   subjects,
   initialValues,
   onClose,
   onSubmit,
   onDelete,
-}: EventFormModalProps) {
+}: Omit<EventFormModalProps, "visible">) {
   const todayKey = toDateKey();
   const tomorrowKey = addDaysToDateKey(todayKey, 1);
   const plus3Key = addDaysToDateKey(todayKey, 3);
   const plus7Key = addDaysToDateKey(todayKey, 7);
 
-  const [subjectId, setSubjectId] = useState("");
-  const [title, setTitle] = useState("");
-  const [dateKey, setDateKey] = useState(todayKey);
-  const [hour12, setHour12] = useState(10);
-  const [minute, setMinute] = useState(0);
-  const [period, setPeriod] = useState<"AM" | "PM">("AM");
-  const [note, setNote] = useState("");
+  const initialDate = initialValues?.dateKey ?? todayKey;
+  const initialTime = parseTimeParts(initialValues?.time ?? "10:00");
+  const initialParsed = parseDateKey(initialDate);
+
+  const [subjectId, setSubjectId] = useState(
+    initialValues?.subjectId ?? subjects[0]?.id ?? "",
+  );
+  const [title, setTitle] = useState(initialValues?.title ?? "");
+  const [dateKey, setDateKey] = useState(initialDate);
+  const [hour12, setHour12] = useState(initialTime.hour12);
+  const [minute, setMinute] = useState(initialTime.minute);
+  const [period, setPeriod] = useState<"AM" | "PM">(initialTime.period);
+  const [note, setNote] = useState(initialValues?.note ?? "");
   const [titleError, setTitleError] = useState(false);
   const [showMonthGrid, setShowMonthGrid] = useState(false);
-
-  const initialParsedDate = parseDateKey(initialValues?.dateKey ?? todayKey);
-  const [pickerYear, setPickerYear] = useState(initialParsedDate.getFullYear());
-  const [pickerMonth, setPickerMonth] = useState(initialParsedDate.getMonth());
+  const [pickerYear, setPickerYear] = useState(initialParsed.getFullYear());
+  const [pickerMonth, setPickerMonth] = useState(initialParsed.getMonth());
 
   useEffect(() => {
-    if (!visible) return;
-    const defaultSubjectId =
-      initialValues?.subjectId ?? subjects[0]?.id ?? "";
-    const defaultDateKey = initialValues?.dateKey ?? todayKey;
+    const nextDateKey = initialValues?.dateKey ?? toDateKey();
     const timeParts = parseTimeParts(initialValues?.time ?? "10:00");
-    const parsed = parseDateKey(defaultDateKey);
+    const parsed = parseDateKey(nextDateKey);
 
-    setSubjectId(defaultSubjectId);
+    setSubjectId(initialValues?.subjectId ?? subjects[0]?.id ?? "");
     setTitle(initialValues?.title ?? "");
-    setDateKey(defaultDateKey);
+    setDateKey(nextDateKey);
     setHour12(timeParts.hour12);
     setMinute(timeParts.minute);
     setPeriod(timeParts.period);
@@ -120,7 +119,7 @@ export default function EventFormModal({
     setShowMonthGrid(false);
     setPickerYear(parsed.getFullYear());
     setPickerMonth(parsed.getMonth());
-  }, [visible, initialValues, subjects, todayKey]);
+  }, [initialValues, subjects]);
 
   const currentTime24 = buildTime24(hour12, minute, period);
 
@@ -135,10 +134,7 @@ export default function EventFormModal({
 
   const stepHour = (delta: number) => {
     triggerSelectionHaptic();
-    setHour12((prev) => {
-      const next = ((prev - 1 + delta + 12) % 12) + 1;
-      return next;
-    });
+    setHour12((prev) => ((prev - 1 + delta + 12) % 12) + 1);
   };
 
   const stepMinute = (delta: number) => {
@@ -193,726 +189,719 @@ export default function EventFormModal({
   };
 
   return (
-    <Modal
-      animationType="slide"
-      transparent
-      visible={visible}
-      statusBarTranslucent
-      navigationBarTranslucent
-      onRequestClose={onClose}
-    >
+    <>
+      {/* Header */}
       <View
         style={{
-          flex: 1,
-          backgroundColor: "rgba(3, 5, 10, 0.78)",
-          justifyContent: "flex-end",
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          marginBottom: 14,
         }}
       >
-        <Pressable style={{ flex: 1 }} onPress={onClose} />
-        <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
+        <Text
+          style={{
+            fontFamily: "display-bold",
+            fontSize: 19.5,
+            color: DarkPalette.textPrimary,
+          }}
         >
-          <View
+          {mode === "create" ? "Add Event Reminder" : "Edit Reminder"}
+        </Text>
+        <Pressable
+          onPress={onClose}
+          style={{
+            width: 32,
+            height: 32,
+            borderRadius: 16,
+            backgroundColor: DarkPalette.surfaceElevated,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Ionicons
+            name="close"
+            size={18}
+            color={DarkPalette.textSecondary}
+          />
+        </Pressable>
+      </View>
+
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        style={{ flexShrink: 1 }}
+      >
+        {/* Subject Picker */}
+        <Text
+          style={{
+            fontFamily: "sans-semibold",
+            fontSize: 11.5,
+            color: DarkPalette.textSecondary,
+            marginBottom: 8,
+            letterSpacing: 0.5,
+            textTransform: "uppercase",
+          }}
+        >
+          Subject
+        </Text>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 7, marginBottom: 14 }}
+        >
+          {subjects.map((sub) => {
+            const active = sub.id === subjectId;
+            return (
+              <Pressable
+                key={sub.id}
+                onPress={() => {
+                  triggerSelectionHaptic();
+                  setSubjectId(sub.id);
+                }}
+                style={{
+                  paddingHorizontal: 12,
+                  paddingVertical: 7,
+                  borderRadius: 999,
+                  backgroundColor: active
+                    ? DarkPalette.accentSolid
+                    : DarkPalette.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: active
+                    ? DarkPalette.accentSolid
+                    : DarkPalette.border,
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: "sans-semibold",
+                    fontSize: 12,
+                    color: active
+                      ? DarkPalette.accentSolidText
+                      : DarkPalette.textSecondary,
+                  }}
+                >
+                  {sub.name}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+
+        {/* Event Title + Quick Chips */}
+        <Text
+          style={{
+            fontFamily: "sans-semibold",
+            fontSize: 11.5,
+            color: DarkPalette.textSecondary,
+            marginBottom: 8,
+            letterSpacing: 0.5,
+            textTransform: "uppercase",
+          }}
+        >
+          Event / Reminder
+        </Text>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 6, marginBottom: 9 }}
+        >
+          {TITLE_PRESETS.map((preset) => (
+            <Pressable
+              key={preset}
+              onPress={() => {
+                triggerSelectionHaptic();
+                setTitle(preset);
+                setTitleError(false);
+              }}
+              style={{
+                paddingHorizontal: 10,
+                paddingVertical: 5.5,
+                borderRadius: 999,
+                backgroundColor:
+                  title === preset
+                    ? DarkPalette.eventBg
+                    : DarkPalette.surfaceElevated,
+                borderWidth: 1,
+                borderColor:
+                  title === preset
+                    ? DarkPalette.eventBorder
+                    : DarkPalette.border,
+              }}
+            >
+              <Text
+                style={{
+                  fontFamily: "sans-medium",
+                  fontSize: 11.5,
+                  color:
+                    title === preset
+                      ? DarkPalette.eventBright
+                      : DarkPalette.textSecondary,
+                }}
+              >
+                {preset}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+
+        <TextInput
+          value={title}
+          onChangeText={(t) => {
+            setTitle(t);
+            if (titleError && t.trim()) setTitleError(false);
+          }}
+          placeholder="e.g. Quiz 1, Lab Submission..."
+          placeholderTextColor={DarkPalette.textMuted}
+          style={{
+            backgroundColor: DarkPalette.surfaceElevated,
+            borderRadius: 13,
+            borderWidth: 1,
+            borderColor: titleError
+              ? DarkPalette.absent
+              : DarkPalette.borderStrong,
+            paddingHorizontal: 13,
+            paddingVertical: 11,
+            fontFamily: "sans-medium",
+            fontSize: 14,
+            color: DarkPalette.textPrimary,
+            marginBottom: titleError ? 6 : 14,
+          }}
+        />
+        {titleError && (
+          <Text
             style={{
-              backgroundColor: DarkPalette.surface,
-              borderTopLeftRadius: 26,
-              borderTopRightRadius: 26,
-              borderTopWidth: 1,
-              borderLeftWidth: 1,
-              borderRightWidth: 1,
-              borderColor: DarkPalette.borderStrong,
-              paddingHorizontal: 20,
-              paddingTop: 12,
-              paddingBottom: Platform.OS === "ios" ? 34 : 22,
-              maxHeight: "92%",
+              fontFamily: "sans-medium",
+              fontSize: 12,
+              color: DarkPalette.absentBright,
+              marginBottom: 10,
             }}
           >
-            <View
-              style={{
-                width: 40,
-                height: 4,
-                borderRadius: 2,
-                backgroundColor: DarkPalette.borderStrong,
-                alignSelf: "center",
-                marginBottom: 14,
-              }}
-            />
+            Please enter a title for the reminder
+          </Text>
+        )}
 
+        {/* Day Selector */}
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            marginBottom: 8,
+          }}
+        >
+          <Text
+            style={{
+              fontFamily: "sans-semibold",
+              fontSize: 11.5,
+              color: DarkPalette.textSecondary,
+              letterSpacing: 0.5,
+              textTransform: "uppercase",
+            }}
+          >
+            Day · {formatReadableDate(dateKey, false)}
+          </Text>
+          <Pressable
+            onPress={() => {
+              triggerSelectionHaptic();
+              setShowMonthGrid((v) => !v);
+            }}
+          >
+            <Text
+              style={{
+                fontFamily: "sans-semibold",
+                fontSize: 12,
+                color: DarkPalette.eventBright,
+              }}
+            >
+              {showMonthGrid ? "Hide Calendar" : "Pick Date"}
+            </Text>
+          </Pressable>
+        </View>
+
+        <View style={{ flexDirection: "row", gap: 6, marginBottom: 11 }}>
+          {[
+            { label: "Today", key: todayKey },
+            { label: "Tomorrow", key: tomorrowKey },
+            { label: "+3 Days", key: plus3Key },
+            { label: "+1 Week", key: plus7Key },
+          ].map((opt) => {
+            const selected = dateKey === opt.key;
+            return (
+              <Pressable
+                key={opt.label}
+                onPress={() => selectDatePreset(opt.key)}
+                style={{
+                  flex: 1,
+                  paddingVertical: 7.5,
+                  borderRadius: 10,
+                  alignItems: "center",
+                  backgroundColor: selected
+                    ? DarkPalette.accentSolid
+                    : DarkPalette.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: selected
+                    ? DarkPalette.accentSolid
+                    : DarkPalette.border,
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: "sans-semibold",
+                    fontSize: 11,
+                    color: selected
+                      ? DarkPalette.accentSolidText
+                      : DarkPalette.textSecondary,
+                  }}
+                >
+                  {opt.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {showMonthGrid && (
+          <View
+            style={{
+              backgroundColor: DarkPalette.surfaceElevated,
+              borderRadius: 13,
+              borderWidth: 1,
+              borderColor: DarkPalette.border,
+              padding: 10,
+              marginBottom: 12,
+            }}
+          >
             <View
               style={{
                 flexDirection: "row",
                 alignItems: "center",
                 justifyContent: "space-between",
-                marginBottom: 14,
+                marginBottom: 8,
               }}
             >
+              <Pressable onPress={handlePrevPickerMonth} style={{ padding: 4 }}>
+                <Ionicons
+                  name="chevron-back"
+                  size={16}
+                  color={DarkPalette.textPrimary}
+                />
+              </Pressable>
               <Text
                 style={{
-                  fontFamily: "display-bold",
-                  fontSize: 20,
+                  fontFamily: "display-semibold",
+                  fontSize: 13.5,
                   color: DarkPalette.textPrimary,
                 }}
               >
-                {mode === "create" ? "Add Event Reminder" : "Edit Reminder"}
+                {MONTH_NAMES[pickerMonth]} {pickerYear}
               </Text>
-              <Pressable
-                onPress={onClose}
-                style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: 16,
-                  backgroundColor: DarkPalette.surfaceElevated,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
+              <Pressable onPress={handleNextPickerMonth} style={{ padding: 4 }}>
                 <Ionicons
-                  name="close"
-                  size={18}
-                  color={DarkPalette.textSecondary}
+                  name="chevron-forward"
+                  size={16}
+                  color={DarkPalette.textPrimary}
                 />
               </Pressable>
             </View>
 
-            <ScrollView
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-            >
-              {/* Subject Picker */}
-              <Text
-                style={{
-                  fontFamily: "sans-semibold",
-                  fontSize: 11.5,
-                  color: DarkPalette.textSecondary,
-                  marginBottom: 8,
-                  letterSpacing: 0.5,
-                  textTransform: "uppercase",
-                }}
-              >
-                Subject
-              </Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ gap: 8, marginBottom: 16 }}
-              >
-                {subjects.map((sub) => {
-                  const active = sub.id === subjectId;
-                  return (
-                    <Pressable
-                      key={sub.id}
-                      onPress={() => {
-                        triggerSelectionHaptic();
-                        setSubjectId(sub.id);
-                      }}
-                      style={{
-                        paddingHorizontal: 13,
-                        paddingVertical: 8,
-                        borderRadius: 999,
-                        backgroundColor: active
-                          ? DarkPalette.accentSolid
-                          : DarkPalette.surfaceElevated,
-                        borderWidth: 1,
-                        borderColor: active
-                          ? DarkPalette.accentSolid
-                          : DarkPalette.border,
-                      }}
-                    >
-                      <Text
-                        style={{
-                          fontFamily: "sans-semibold",
-                          fontSize: 12.5,
-                          color: active
-                            ? DarkPalette.accentSolidText
-                            : DarkPalette.textSecondary,
-                        }}
-                      >
-                        {sub.name}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-
-              {/* Event Title + Quick Chips */}
-              <Text
-                style={{
-                  fontFamily: "sans-semibold",
-                  fontSize: 11.5,
-                  color: DarkPalette.textSecondary,
-                  marginBottom: 8,
-                  letterSpacing: 0.5,
-                  textTransform: "uppercase",
-                }}
-              >
-                Event / Reminder
-              </Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ gap: 7, marginBottom: 10 }}
-              >
-                {TITLE_PRESETS.map((preset) => (
-                  <Pressable
-                    key={preset}
-                    onPress={() => {
-                      triggerSelectionHaptic();
-                      setTitle(preset);
-                      setTitleError(false);
-                    }}
-                    style={{
-                      paddingHorizontal: 11,
-                      paddingVertical: 6,
-                      borderRadius: 999,
-                      backgroundColor:
-                        title === preset
-                          ? DarkPalette.eventBg
-                          : DarkPalette.surfaceElevated,
-                      borderWidth: 1,
-                      borderColor:
-                        title === preset
-                          ? DarkPalette.eventBorder
-                          : DarkPalette.border,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontFamily: "sans-medium",
-                        fontSize: 12,
-                        color:
-                          title === preset
-                            ? DarkPalette.eventBright
-                            : DarkPalette.textSecondary,
-                      }}
-                    >
-                      {preset}
-                    </Text>
-                  </Pressable>
-                ))}
-              </ScrollView>
-
-              <TextInput
-                value={title}
-                onChangeText={(t) => {
-                  setTitle(t);
-                  if (titleError && t.trim()) setTitleError(false);
-                }}
-                placeholder="e.g. Quiz 1, Lab Submission..."
-                placeholderTextColor={DarkPalette.textMuted}
-                style={{
-                  backgroundColor: DarkPalette.surfaceElevated,
-                  borderRadius: 13,
-                  borderWidth: 1,
-                  borderColor: titleError
-                    ? DarkPalette.absent
-                    : DarkPalette.borderStrong,
-                  paddingHorizontal: 14,
-                  paddingVertical: 12,
-                  fontFamily: "sans-medium",
-                  fontSize: 14.5,
-                  color: DarkPalette.textPrimary,
-                  marginBottom: titleError ? 6 : 16,
-                }}
-              />
-              {titleError && (
-                <Text
-                  style={{
-                    fontFamily: "sans-medium",
-                    fontSize: 12,
-                    color: DarkPalette.absentBright,
-                    marginBottom: 12,
-                  }}
-                >
-                  Please enter a title for the reminder
-                </Text>
-              )}
-
-              {/* Day Selector */}
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  marginBottom: 8,
-                }}
-              >
-                <Text
-                  style={{
-                    fontFamily: "sans-semibold",
-                    fontSize: 11.5,
-                    color: DarkPalette.textSecondary,
-                    letterSpacing: 0.5,
-                    textTransform: "uppercase",
-                  }}
-                >
-                  Day · {formatReadableDate(dateKey, false)}
-                </Text>
-                <Pressable
-                  onPress={() => {
-                    triggerSelectionHaptic();
-                    setShowMonthGrid((v) => !v);
-                  }}
-                >
+            <View style={{ flexDirection: "row", gap: 4, marginBottom: 5 }}>
+              {WEEKDAY_SHORT.map((w) => (
+                <View key={w} style={{ flex: 1, alignItems: "center" }}>
                   <Text
                     style={{
-                      fontFamily: "sans-semibold",
-                      fontSize: 12,
-                      color: DarkPalette.eventBright,
+                      fontFamily: "sans-medium",
+                      fontSize: 10,
+                      color: DarkPalette.textMuted,
                     }}
                   >
-                    {showMonthGrid ? "Hide Calendar" : "Pick Date"}
+                    {w}
                   </Text>
-                </Pressable>
-              </View>
+                </View>
+              ))}
+            </View>
 
-              <View style={{ flexDirection: "row", gap: 7, marginBottom: 12 }}>
-                {[
-                  { label: "Today", key: todayKey },
-                  { label: "Tomorrow", key: tomorrowKey },
-                  { label: "+3 Days", key: plus3Key },
-                  { label: "+1 Week", key: plus7Key },
-                ].map((opt) => {
-                  const selected = dateKey === opt.key;
-                  return (
-                    <Pressable
-                      key={opt.label}
-                      onPress={() => selectDatePreset(opt.key)}
-                      style={{
-                        flex: 1,
-                        paddingVertical: 8,
-                        borderRadius: 10,
-                        alignItems: "center",
-                        backgroundColor: selected
-                          ? DarkPalette.accentSolid
-                          : DarkPalette.surfaceElevated,
-                        borderWidth: 1,
-                        borderColor: selected
-                          ? DarkPalette.accentSolid
-                          : DarkPalette.border,
-                      }}
-                    >
-                      <Text
+            <View style={{ gap: 4 }}>
+              {calendarRows.map((week, rIdx) => (
+                <View key={`row-${rIdx}`} style={{ flexDirection: "row", gap: 4 }}>
+                  {week.map((cell, cIdx) => {
+                    if (!cell.dateKey || cell.dayNumber === null) {
+                      return (
+                        <View
+                          key={`blank-${rIdx}-${cIdx}`}
+                          style={{ flex: 1, height: 30 }}
+                        />
+                      );
+                    }
+                    const selected = cell.dateKey === dateKey;
+                    return (
+                      <Pressable
+                        key={cell.dateKey}
+                        onPress={() => selectDatePreset(cell.dateKey!)}
                         style={{
-                          fontFamily: "sans-semibold",
-                          fontSize: 11.5,
-                          color: selected
-                            ? DarkPalette.accentSolidText
-                            : DarkPalette.textSecondary,
+                          flex: 1,
+                          height: 30,
+                          borderRadius: 7,
+                          alignItems: "center",
+                          justifyContent: "center",
+                          backgroundColor: selected
+                            ? DarkPalette.accentSolid
+                            : DarkPalette.surface,
+                          borderWidth: 1,
+                          borderColor: selected
+                            ? DarkPalette.accentSolid
+                            : DarkPalette.border,
                         }}
                       >
-                        {opt.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-
-              {showMonthGrid && (
-                <View
-                  style={{
-                    backgroundColor: DarkPalette.surfaceElevated,
-                    borderRadius: 14,
-                    borderWidth: 1,
-                    borderColor: DarkPalette.border,
-                    padding: 12,
-                    marginBottom: 14,
-                  }}
-                >
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      marginBottom: 10,
-                    }}
-                  >
-                    <Pressable onPress={handlePrevPickerMonth} style={{ padding: 4 }}>
-                      <Ionicons
-                        name="chevron-back"
-                        size={16}
-                        color={DarkPalette.textPrimary}
-                      />
-                    </Pressable>
-                    <Text
-                      style={{
-                        fontFamily: "display-semibold",
-                        fontSize: 14,
-                        color: DarkPalette.textPrimary,
-                      }}
-                    >
-                      {MONTH_NAMES[pickerMonth]} {pickerYear}
-                    </Text>
-                    <Pressable onPress={handleNextPickerMonth} style={{ padding: 4 }}>
-                      <Ionicons
-                        name="chevron-forward"
-                        size={16}
-                        color={DarkPalette.textPrimary}
-                      />
-                    </Pressable>
-                  </View>
-
-                  <View style={{ flexDirection: "row", gap: 4, marginBottom: 6 }}>
-                    {WEEKDAY_SHORT.map((w) => (
-                      <View key={w} style={{ flex: 1, alignItems: "center" }}>
                         <Text
                           style={{
-                            fontFamily: "sans-medium",
-                            fontSize: 10,
-                            color: DarkPalette.textMuted,
+                            fontFamily: "mono-bold",
+                            fontSize: 11,
+                            color: selected
+                              ? DarkPalette.accentSolidText
+                              : DarkPalette.textSecondary,
                           }}
                         >
-                          {w}
+                          {cell.dayNumber}
                         </Text>
-                      </View>
-                    ))}
-                  </View>
-
-                  <View style={{ gap: 4 }}>
-                    {calendarRows.map((week, rIdx) => (
-                      <View key={`row-${rIdx}`} style={{ flexDirection: "row", gap: 4 }}>
-                        {week.map((cell, cIdx) => {
-                          if (!cell.dateKey || cell.dayNumber === null) {
-                            return (
-                              <View
-                                key={`blank-${rIdx}-${cIdx}`}
-                                style={{ flex: 1, height: 32 }}
-                              />
-                            );
-                          }
-                          const selected = cell.dateKey === dateKey;
-                          return (
-                            <Pressable
-                              key={cell.dateKey}
-                              onPress={() => selectDatePreset(cell.dateKey!)}
-                              style={{
-                                flex: 1,
-                                height: 32,
-                                borderRadius: 8,
-                                alignItems: "center",
-                                justifyContent: "center",
-                                backgroundColor: selected
-                                  ? DarkPalette.accentSolid
-                                  : DarkPalette.surface,
-                                borderWidth: 1,
-                                borderColor: selected
-                                  ? DarkPalette.accentSolid
-                                  : DarkPalette.border,
-                              }}
-                            >
-                              <Text
-                                style={{
-                                  fontFamily: "mono-bold",
-                                  fontSize: 11.5,
-                                  color: selected
-                                    ? DarkPalette.accentSolidText
-                                    : DarkPalette.textSecondary,
-                                }}
-                              >
-                                {cell.dayNumber}
-                              </Text>
-                            </Pressable>
-                          );
-                        })}
-                      </View>
-                    ))}
-                  </View>
+                      </Pressable>
+                    );
+                  })}
                 </View>
-              )}
-
-              {/* Time Selector */}
-              <Text
-                style={{
-                  fontFamily: "sans-semibold",
-                  fontSize: 11.5,
-                  color: DarkPalette.textSecondary,
-                  marginBottom: 8,
-                  letterSpacing: 0.5,
-                  textTransform: "uppercase",
-                }}
-              >
-                Time · {formatTime12h(currentTime24)}
-              </Text>
-
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 8,
-                  backgroundColor: DarkPalette.surfaceElevated,
-                  borderRadius: 14,
-                  borderWidth: 1,
-                  borderColor: DarkPalette.border,
-                  padding: 10,
-                  marginBottom: 10,
-                }}
-              >
-                {/* Hour */}
-                <View style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                  <Pressable
-                    onPress={() => stepHour(-1)}
-                    style={{
-                      width: 30,
-                      height: 30,
-                      borderRadius: 9,
-                      backgroundColor: DarkPalette.surface,
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <Ionicons name="remove" size={15} color={DarkPalette.textPrimary} />
-                  </Pressable>
-                  <Text
-                    style={{
-                      fontFamily: "mono-bold",
-                      fontSize: 18,
-                      color: DarkPalette.textPrimary,
-                    }}
-                  >
-                    {String(hour12).padStart(2, "0")}
-                  </Text>
-                  <Pressable
-                    onPress={() => stepHour(1)}
-                    style={{
-                      width: 30,
-                      height: 30,
-                      borderRadius: 9,
-                      backgroundColor: DarkPalette.surface,
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <Ionicons name="add" size={15} color={DarkPalette.textPrimary} />
-                  </Pressable>
-                </View>
-
-                <Text
-                  style={{
-                    fontFamily: "mono-bold",
-                    fontSize: 18,
-                    color: DarkPalette.textMuted,
-                  }}
-                >
-                  :
-                </Text>
-
-                {/* Minute */}
-                <View style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                  <Pressable
-                    onPress={() => stepMinute(-5)}
-                    style={{
-                      width: 30,
-                      height: 30,
-                      borderRadius: 9,
-                      backgroundColor: DarkPalette.surface,
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <Ionicons name="remove" size={15} color={DarkPalette.textPrimary} />
-                  </Pressable>
-                  <Text
-                    style={{
-                      fontFamily: "mono-bold",
-                      fontSize: 18,
-                      color: DarkPalette.textPrimary,
-                    }}
-                  >
-                    {String(minute).padStart(2, "0")}
-                  </Text>
-                  <Pressable
-                    onPress={() => stepMinute(5)}
-                    style={{
-                      width: 30,
-                      height: 30,
-                      borderRadius: 9,
-                      backgroundColor: DarkPalette.surface,
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <Ionicons name="add" size={15} color={DarkPalette.textPrimary} />
-                  </Pressable>
-                </View>
-
-                {/* AM / PM */}
-                <Pressable
-                  onPress={() => {
-                    triggerSelectionHaptic();
-                    setPeriod((p) => (p === "AM" ? "PM" : "AM"));
-                  }}
-                  style={{
-                    paddingHorizontal: 12,
-                    paddingVertical: 8,
-                    borderRadius: 10,
-                    backgroundColor: DarkPalette.accentSolid,
-                  }}
-                >
-                  <Text
-                    style={{
-                      fontFamily: "mono-bold",
-                      fontSize: 13,
-                      color: DarkPalette.accentSolidText,
-                    }}
-                  >
-                    {period}
-                  </Text>
-                </Pressable>
-              </View>
-
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ gap: 7, marginBottom: 16 }}
-              >
-                {TIME_PRESETS.map((tp) => {
-                  const active = currentTime24 === tp;
-                  return (
-                    <Pressable
-                      key={tp}
-                      onPress={() => {
-                        triggerSelectionHaptic();
-                        const parsed = parseTimeParts(tp);
-                        setHour12(parsed.hour12);
-                        setMinute(parsed.minute);
-                        setPeriod(parsed.period);
-                      }}
-                      style={{
-                        paddingHorizontal: 10,
-                        paddingVertical: 6,
-                        borderRadius: 9,
-                        backgroundColor: active
-                          ? DarkPalette.accentSoft
-                          : DarkPalette.surfaceElevated,
-                        borderWidth: 1,
-                        borderColor: active
-                          ? DarkPalette.accentBorder
-                          : DarkPalette.border,
-                      }}
-                    >
-                      <Text
-                        style={{
-                          fontFamily: "mono-medium",
-                          fontSize: 11.5,
-                          color: active
-                            ? DarkPalette.textPrimary
-                            : DarkPalette.textSecondary,
-                        }}
-                      >
-                        {formatTime12h(tp)}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-
-              {/* Optional Note */}
-              <Text
-                style={{
-                  fontFamily: "sans-semibold",
-                  fontSize: 11.5,
-                  color: DarkPalette.textSecondary,
-                  marginBottom: 8,
-                  letterSpacing: 0.5,
-                  textTransform: "uppercase",
-                }}
-              >
-                Note (Optional)
-              </Text>
-              <TextInput
-                value={note}
-                onChangeText={setNote}
-                placeholder="e.g. Room 204, Chapters 1-3"
-                placeholderTextColor={DarkPalette.textMuted}
-                style={{
-                  backgroundColor: DarkPalette.surfaceElevated,
-                  borderRadius: 13,
-                  borderWidth: 1,
-                  borderColor: DarkPalette.border,
-                  paddingHorizontal: 14,
-                  paddingVertical: 11,
-                  fontFamily: "sans-regular",
-                  fontSize: 13.5,
-                  color: DarkPalette.textPrimary,
-                  marginBottom: 18,
-                }}
-              />
-            </ScrollView>
-
-            {/* Footer Actions */}
-            <View style={{ flexDirection: "row", gap: 10 }}>
-              {mode === "edit" && onDelete && (
-                <Pressable
-                  onPress={() => {
-                    triggerLightHaptic();
-                    onDelete();
-                    onClose();
-                  }}
-                  style={{
-                    paddingHorizontal: 14,
-                    paddingVertical: 14,
-                    borderRadius: 14,
-                    backgroundColor: DarkPalette.absentBg,
-                    borderWidth: 1,
-                    borderColor: DarkPalette.absentBorder,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Ionicons
-                    name="trash-outline"
-                    size={18}
-                    color={DarkPalette.absentBright}
-                  />
-                </Pressable>
-              )}
-
-              <Pressable
-                onPress={onClose}
-                style={{
-                  flex: 1,
-                  paddingVertical: 14,
-                  borderRadius: 14,
-                  backgroundColor: DarkPalette.surfaceElevated,
-                  borderWidth: 1,
-                  borderColor: DarkPalette.border,
-                  alignItems: "center",
-                }}
-              >
-                <Text
-                  style={{
-                    fontFamily: "sans-semibold",
-                    fontSize: 14,
-                    color: DarkPalette.textSecondary,
-                  }}
-                >
-                  Cancel
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={handleSave}
-                style={{
-                  flex: 1.5,
-                  paddingVertical: 14,
-                  borderRadius: 14,
-                  backgroundColor: DarkPalette.accentSolid,
-                  alignItems: "center",
-                }}
-              >
-                <Text
-                  style={{
-                    fontFamily: "sans-bold",
-                    fontSize: 14,
-                    color: DarkPalette.accentSolidText,
-                  }}
-                >
-                  {mode === "create" ? "Save Reminder" : "Update Reminder"}
-                </Text>
-              </Pressable>
+              ))}
             </View>
           </View>
-        </KeyboardAvoidingView>
+        )}
+
+        {/* Time Selector */}
+        <Text
+          style={{
+            fontFamily: "sans-semibold",
+            fontSize: 11.5,
+            color: DarkPalette.textSecondary,
+            marginBottom: 8,
+            letterSpacing: 0.5,
+            textTransform: "uppercase",
+          }}
+        >
+          Time · {formatTime12h(currentTime24)}
+        </Text>
+
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 8,
+            backgroundColor: DarkPalette.surfaceElevated,
+            borderRadius: 13,
+            borderWidth: 1,
+            borderColor: DarkPalette.border,
+            padding: 9,
+            marginBottom: 9,
+          }}
+        >
+          <View
+            style={{
+              flex: 1,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+            }}
+          >
+            <Pressable
+              onPress={() => stepHour(-1)}
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: 8,
+                backgroundColor: DarkPalette.surface,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Ionicons name="remove" size={14} color={DarkPalette.textPrimary} />
+            </Pressable>
+            <Text
+              style={{
+                fontFamily: "mono-bold",
+                fontSize: 17,
+                color: DarkPalette.textPrimary,
+              }}
+            >
+              {String(hour12).padStart(2, "0")}
+            </Text>
+            <Pressable
+              onPress={() => stepHour(1)}
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: 8,
+                backgroundColor: DarkPalette.surface,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Ionicons name="add" size={14} color={DarkPalette.textPrimary} />
+            </Pressable>
+          </View>
+
+          <Text
+            style={{
+              fontFamily: "mono-bold",
+              fontSize: 17,
+              color: DarkPalette.textMuted,
+            }}
+          >
+            :
+          </Text>
+
+          <View
+            style={{
+              flex: 1,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+            }}
+          >
+            <Pressable
+              onPress={() => stepMinute(-5)}
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: 8,
+                backgroundColor: DarkPalette.surface,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Ionicons name="remove" size={14} color={DarkPalette.textPrimary} />
+            </Pressable>
+            <Text
+              style={{
+                fontFamily: "mono-bold",
+                fontSize: 17,
+                color: DarkPalette.textPrimary,
+              }}
+            >
+              {String(minute).padStart(2, "0")}
+            </Text>
+            <Pressable
+              onPress={() => stepMinute(5)}
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: 8,
+                backgroundColor: DarkPalette.surface,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Ionicons name="add" size={14} color={DarkPalette.textPrimary} />
+            </Pressable>
+          </View>
+
+          <Pressable
+            onPress={() => {
+              triggerSelectionHaptic();
+              setPeriod((p) => (p === "AM" ? "PM" : "AM"));
+            }}
+            style={{
+              paddingHorizontal: 11,
+              paddingVertical: 7,
+              borderRadius: 9,
+              backgroundColor: DarkPalette.accentSolid,
+            }}
+          >
+            <Text
+              style={{
+                fontFamily: "mono-bold",
+                fontSize: 12.5,
+                color: DarkPalette.accentSolidText,
+              }}
+            >
+              {period}
+            </Text>
+          </Pressable>
+        </View>
+
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 6, marginBottom: 14 }}
+        >
+          {TIME_PRESETS.map((tp) => {
+            const active = currentTime24 === tp;
+            return (
+              <Pressable
+                key={tp}
+                onPress={() => {
+                  triggerSelectionHaptic();
+                  const parsed = parseTimeParts(tp);
+                  setHour12(parsed.hour12);
+                  setMinute(parsed.minute);
+                  setPeriod(parsed.period);
+                }}
+                style={{
+                  paddingHorizontal: 9,
+                  paddingVertical: 5.5,
+                  borderRadius: 8,
+                  backgroundColor: active
+                    ? DarkPalette.accentSoft
+                    : DarkPalette.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: active
+                    ? DarkPalette.accentBorder
+                    : DarkPalette.border,
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: "mono-medium",
+                    fontSize: 11,
+                    color: active
+                      ? DarkPalette.textPrimary
+                      : DarkPalette.textSecondary,
+                  }}
+                >
+                  {formatTime12h(tp)}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+
+        {/* Optional Note */}
+        <Text
+          style={{
+            fontFamily: "sans-semibold",
+            fontSize: 11.5,
+            color: DarkPalette.textSecondary,
+            marginBottom: 7,
+            letterSpacing: 0.5,
+            textTransform: "uppercase",
+          }}
+        >
+          Note (Optional)
+        </Text>
+        <TextInput
+          value={note}
+          onChangeText={setNote}
+          placeholder="e.g. Room 204, Chapters 1-3"
+          placeholderTextColor={DarkPalette.textMuted}
+          style={{
+            backgroundColor: DarkPalette.surfaceElevated,
+            borderRadius: 12,
+            borderWidth: 1,
+            borderColor: DarkPalette.border,
+            paddingHorizontal: 13,
+            paddingVertical: 10,
+            fontFamily: "sans-regular",
+            fontSize: 13,
+            color: DarkPalette.textPrimary,
+            marginBottom: 16,
+          }}
+        />
+      </ScrollView>
+
+      {/* Footer Actions */}
+      <View style={{ flexDirection: "row", gap: 10 }}>
+        {mode === "edit" && onDelete && (
+          <Pressable
+            onPress={() => {
+              triggerLightHaptic();
+              onDelete();
+              onClose();
+            }}
+            style={{
+              paddingHorizontal: 13,
+              paddingVertical: 13,
+              borderRadius: 13,
+              backgroundColor: DarkPalette.absentBg,
+              borderWidth: 1,
+              borderColor: DarkPalette.absentBorder,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Ionicons
+              name="trash-outline"
+              size={18}
+              color={DarkPalette.absentBright}
+            />
+          </Pressable>
+        )}
+
+        <Pressable
+          onPress={onClose}
+          style={{
+            flex: 1,
+            paddingVertical: 13,
+            borderRadius: 13,
+            backgroundColor: DarkPalette.surfaceElevated,
+            borderWidth: 1,
+            borderColor: DarkPalette.border,
+            alignItems: "center",
+          }}
+        >
+          <Text
+            style={{
+              fontFamily: "sans-semibold",
+              fontSize: 14,
+              color: DarkPalette.textSecondary,
+            }}
+          >
+            Cancel
+          </Text>
+        </Pressable>
+
+        <Pressable
+          onPress={handleSave}
+          style={{
+            flex: 1.5,
+            paddingVertical: 13,
+            borderRadius: 13,
+            backgroundColor: DarkPalette.accentSolid,
+            alignItems: "center",
+          }}
+        >
+          <Text
+            style={{
+              fontFamily: "sans-bold",
+              fontSize: 14,
+              color: DarkPalette.accentSolidText,
+            }}
+          >
+            {mode === "create" ? "Save Reminder" : "Update Reminder"}
+          </Text>
+        </Pressable>
       </View>
-    </Modal>
+    </>
+  );
+}
+
+export default function EventFormModal({
+  visible,
+  mode,
+  subjects,
+  initialValues,
+  onClose,
+  onSubmit,
+  onDelete,
+}: EventFormModalProps) {
+  if (!visible) return null;
+
+  return (
+    <Portal name="event-form-modal">
+      <BlurredCenteredModal onClose={onClose}>
+        <EventFormBody
+          mode={mode}
+          subjects={subjects}
+          initialValues={initialValues}
+          onClose={onClose}
+          onSubmit={onSubmit}
+          onDelete={onDelete}
+        />
+      </BlurredCenteredModal>
+    </Portal>
   );
 }

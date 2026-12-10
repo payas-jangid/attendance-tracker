@@ -11,6 +11,7 @@ import { JetBrainsMono_400Regular } from "@expo-google-fonts/jetbrains-mono/400R
 import { JetBrainsMono_500Medium } from "@expo-google-fonts/jetbrains-mono/500Medium";
 import { JetBrainsMono_600SemiBold } from "@expo-google-fonts/jetbrains-mono/600SemiBold";
 import { JetBrainsMono_700Bold } from "@expo-google-fonts/jetbrains-mono/700Bold";
+import { PortalProvider } from "@/context/PortalContext";
 import { SubjectProvider } from "@/context/SubjectContext";
 import CustomTabBar from "@/components/CustomTabBar";
 import { DarkPalette } from "@/constants/theme";
@@ -52,21 +53,23 @@ export default function RootLayout() {
 
   return (
     <SubjectProvider>
-      <StatusBar style="light" />
-      <Tabs
-        tabBar={(props) => <CustomTabBar {...props} />}
-        screenOptions={{
-          headerShown: false,
-          animation: "fade",
-          sceneStyle: {
-            backgroundColor: DarkPalette.bg,
-          },
-        }}
-      >
-        <Tabs.Screen name="index" options={{ title: "Attendance" }} />
-        <Tabs.Screen name="calendar" options={{ title: "Calendar" }} />
-        <Tabs.Screen name="TestScores" options={{ title: "Scores" }} />
-      </Tabs>
+      <PortalProvider>
+        <StatusBar style="light" />
+        <Tabs
+          tabBar={(props) => <CustomTabBar {...props} />}
+          screenOptions={{
+            headerShown: false,
+            animation: "fade",
+            sceneStyle: {
+              backgroundColor: DarkPalette.bg,
+            },
+          }}
+        >
+          <Tabs.Screen name="index" options={{ title: "Attendance" }} />
+          <Tabs.Screen name="calendar" options={{ title: "Calendar" }} />
+          <Tabs.Screen name="TestScores" options={{ title: "Scores" }} />
+        </Tabs>
+      </PortalProvider>
     </SubjectProvider>
   );
 }
