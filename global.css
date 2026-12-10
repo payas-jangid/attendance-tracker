@@ -5,34 +5,26 @@
 @import "nativewind/theme";
 
 @theme {
+  --font-sans: sans-regular;
+  --font-sans-light: sans-light;
+  --font-sans-medium: sans-medium;
+  --font-sans-semibold: sans-semibold;
+  --font-sans-bold: sans-bold;
+  --font-sans-extrabold: sans-extrabold;
 
-    --font-sans: sans-regular;
-    --font-sans-light: sans-light;
-    --font-sans-medium: sans-medium;
-    --font-sans-semibold: sans-semibold;
-    --font-sans-bold: sans-bold;
-    --font-sans-extrabold: sans-extrabold;
+  --font-display: display-bold;
+  --font-display-regular: display-regular;
+  --font-display-medium: display-medium;
+  --font-display-semibold: display-semibold;
+  --font-display-bold: display-bold;
+
+  --font-mono-reg: mono-regular;
+  --font-mono-med: mono-medium;
+  --font-mono-semi: mono-semibold;
+  --font-mono-bold: mono-bold;
 }
 
-
-@layer components {
-    .subject-box {
-        @apply min-h-30 bg-white m-3 p-3 rounded-3xl justify-center items-center
-    }
-
-    .expanded-view {
-        @apply min-h-70 bg-white m-3 p-3 rounded-3xl shadow-2xl justify-center items-center
-    }
-
-    .modal-view {
-        @apply bg-gray-500 rounded-tl-3xl rounded-tr-3xl p-6 min-h-[250px]
-    }
-
-    .absent {
-        @apply bg-red-400 rounded-2xl p-3 font-sans-medium
-    }
-
-    .present {
-        @apply bg-green-400 rounded-2xl p-3 font-sans-medium
-    }
+:root {
+  --font-sans: sans-regular;
+  --font-mono: mono-regular;
 }

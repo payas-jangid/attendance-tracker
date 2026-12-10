@@ -1,10 +1,8 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
-  // 🎯 Tell Tailwind where your code files live so it scans your custom styles
   content: ["./app/**/*.{js,jsx,ts,tsx}", "./components/**/*.{js,jsx,ts,tsx}"],
   theme: {
     extend: {
-      // 📻 Registering your custom Plus Jakarta Sans fonts!
       fontFamily: {
         "sans-reg": ["sans-regular"],
         "sans-med": ["sans-medium"],
@@ -12,6 +10,14 @@ module.exports = {
         "sans-bold": ["sans-bold"],
         "sans-extra": ["sans-extrabold"],
         "sans-light": ["sans-light"],
+        "display-reg": ["display-regular"],
+        "display-med": ["display-medium"],
+        "display-semi": ["display-semibold"],
+        "display-bold": ["display-bold"],
+        "mono-reg": ["mono-regular"],
+        "mono-med": ["mono-medium"],
+        "mono-semi": ["mono-semibold"],
+        "mono-bold": ["mono-bold"],
       },
     },
   },
