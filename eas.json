@@ -19,7 +19,9 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk"
-      }
+      },
+      
+      "cache": {"key": "apk-cache"}
     }
   },
   "submit": {
